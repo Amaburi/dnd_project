@@ -14,12 +14,13 @@ import (
 
 // ServerConfig holds server configuration
 type ServerConfig struct {
-	Host         string
-	Port         int
-	Debug        bool
-	ReadTimeout  time.Duration
-	WriteTimeout time.Duration
-	IdleTimeout  time.Duration
+	OperatorToken string
+	Host          string
+	Port          int
+	Debug         bool
+	ReadTimeout   time.Duration
+	WriteTimeout  time.Duration
+	IdleTimeout   time.Duration
 
 	// Logger receives one structured line per request. The zero value is a
 	// silent logger, which is what tests want.
@@ -68,6 +69,7 @@ func NewServer(
 		gin.SetMode(gin.ReleaseMode)
 	}
 	router := gin.New()
+	_ = router.SetTrustedProxies(nil)
 
 	srv := &Server{
 		router: router,
@@ -125,7 +127,7 @@ func (s *Server) setupRoutes() {
 	})
 
 	// API v1 routes
-	v1 := s.router.Group("/api/v1")
+	v1 := s.router.Group("/api/v1", middleware.Operator(s.config.OperatorToken), middleware.CampaignWriter())
 	{
 		// Campaign routes
 		v1.POST("/campaigns", s.campaignHandler.CreateCampaign)

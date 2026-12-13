@@ -268,6 +268,9 @@ func (c *Client) createStoryEventIndexes(ctx context.Context) error {
 
 	indexes := []mongo.IndexModel{
 		{
+			Keys:    bson.D{{Key: "campaign_id", Value: 1}, {Key: "action_key", Value: 1}},
+			Options: options.Index().SetUnique(true).SetPartialFilterExpression(bson.M{"action_key": bson.M{"$type": "string"}}),
+		}, {
 			Keys:    bson.D{{Key: "event_id", Value: 1}},
 			Options: options.Index().SetUnique(true),
 		},

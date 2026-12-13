@@ -41,6 +41,7 @@ func (r *EncounterRepository) CreateEncounter(ctx context.Context, e *models.Com
 
 	// The _id is assigned by MongoDB; a client-supplied one is ignored.
 	e.ID = primitive.NilObjectID
+	e.Version = 0
 
 	if e.EncounterID == "" {
 		e.EncounterID = primitive.NewObjectID().Hex()
@@ -173,16 +174,16 @@ func (r *EncounterRepository) SaveEncounter(ctx context.Context, campaignID stri
 
 	result, err := r.collection().UpdateOne(
 		ctx,
-		bson.M{"_id": e.ID, "campaign_id": campaignID},
-		bson.M{"$set": update},
+		revisionFilter(bson.M{"_id": e.ID, "campaign_id": campaignID}, "version", e.Version),
+		bson.M{"$set": update, "$inc": bson.M{"version": 1}},
 	)
 	if err != nil {
 		return fmt.Errorf("failed to save encounter: %w", err)
 	}
 	if result.MatchedCount == 0 {
-		return models.NotFound("encounter")
+		return models.ErrConflict
 	}
-
+	e.Version++
 	e.CampaignID = campaignID
 	e.UpdatedAt = now
 	return nil

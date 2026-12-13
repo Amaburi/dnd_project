@@ -94,6 +94,9 @@ func (r *StoryEventRepository) AppendEvent(ctx context.Context, event *models.St
 		if !mongo.IsDuplicateKeyError(err) {
 			return fmt.Errorf("failed to append story event: %w", err)
 		}
+		if mongo.SessionFromContext(ctx) != nil {
+			return models.ErrConflict
+		}
 		// Another writer took this sequence number; read it again.
 		lastErr = err
 	}

@@ -1,7 +1,11 @@
 package handlers
 
 import (
+	"context"
+	"crypto/sha256"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/dnd-campaign/manager/internal/application/turn"
 	"github.com/dnd-campaign/manager/internal/infrastructure/ai"
@@ -28,11 +32,11 @@ func NewActionHandler(turns *turn.Service, campaignRepo *mongodb.CampaignReposit
 // actionRequest is the body a client posts.
 type actionRequest struct {
 	CharacterID string `json:"character_id" binding:"required"`
-	Input       string `json:"input" binding:"required"`
-	Scene       string `json:"scene"`
+	Input       string `json:"input" binding:"required,max=4096"`
+	Scene       string `json:"scene" binding:"max=1024"`
 
-	NarrativeVoice string `json:"narrative_voice"`
-	CombatTone     string `json:"combat_tone"`
+	NarrativeVoice string `json:"narrative_voice" binding:"max=1024"`
+	CombatTone     string `json:"combat_tone" binding:"max=1024"`
 }
 
 // TakeAction handles POST /api/v1/campaigns/:id/actions
@@ -65,8 +69,22 @@ func (h *ActionHandler) TakeAction(c *gin.Context) {
 		voice = campaign.AIPersonality.NarrativeVoice
 	}
 
-	result, err := h.turns.TakeAction(c.Request.Context(), &turn.Request{
+	key := ""
+	if keys := c.Request.Header.Values("Idempotency-Key"); len(keys) > 0 {
+		raw := keys[0]
+		if raw == "" || len(raw) > 128 || len(keys) != 1 {
+			c.JSON(400, gin.H{"error": "invalid idempotency key"})
+			return
+		}
+		key = fmt.Sprintf("%x", sha256.Sum256([]byte(raw)))
+	}
+	// Bound provider retries and leave time for a response before the HTTP write deadline.
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 60*time.Second)
+	defer cancel()
+	result, err := h.turns.TakeAction(ctx, &turn.Request{
 		CampaignID:  campaign.CampaignID,
+		Version:     campaign.TurnVersion,
+		ActionKey:   key,
 		CharacterID: body.CharacterID,
 		Input:       body.Input,
 		Scene:       body.Scene,
