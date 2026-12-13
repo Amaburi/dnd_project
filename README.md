@@ -16,9 +16,12 @@ OpenAI-compatible AI provider (Groq by default).
 - 📖 **Story arcs**: the DM knows which act it is in, and an arc cannot end with threads dangling
 - 🧵 **Plot threads & consequences**: the DM stops dropping storylines it opened
 - 🧑 **NPCs remember you**: attitude, memory of what you did, and dialogue that reflects both
+- ⚔️ **A real action economy**: turn order enforced; Extra Attack, Cunning Action, Action Surge,
+  the bonus action spell rule, two-weapon fighting, Sneak Attack, grapple and shove, cover,
+  opportunity attacks, surprise — and monsters that multiattack and bosses that resist
 - 🩸 **Monsters fight back**: `POST /encounters/:id/resolve-turn` plays a monster's turn
 - 🎯 **Conditions that bite**: advantage from a helpless target, auto-crits, auto-failed saves
-- ✨ **Spellcasting**: 85 SRD spells with real mechanics -- cantrip scaling, upcasting, saves, conditions
+- ✨ **Spellcasting**: 126 SRD spells from cantrips to 9th level -- cantrip scaling, upcasting, saves, conditions and how each one ends
 - 🧠 **Campaign memory**: budgeted history with a rolling summary, so a long campaign still fits
 - 📊 **Dice probability**: exact odds and expected damage for encounter balance
 - 🛡️ **Production middleware**: request IDs, JSON errors, panic recovery, CORS, per-client rate limiting
@@ -68,21 +71,28 @@ OpenAI-compatible AI provider (Groq by default).
 
 ```
 dnd-project/
-├── cmd/
-│   └── server/
-│       └── main.go              # Application entry point
+├── cmd/server/main.go           # Composition root: all wiring lives here
 ├── internal/
-│   ├── api/                     # HTTP API layer (handlers + middleware)
-│   ├── application/             # Business logic
-│   ├── domain/                  # Core domain models
-│   └── infrastructure/         # External integrations
-├── pkg/                         # Reusable packages
-├── configs/                     # Configuration files
-├── docs/                        # Architecture docs
-├── test/                        # Tests
+│   ├── api/                     # Gin engine, handlers, middleware
+│   ├── application/             # Orchestration, testable without a database
+│   │   ├── turn/                #   one player sentence, end to end
+│   │   ├── encounter/           #   one monster's turn
+│   │   ├── memory/              #   what the DM is allowed to remember
+│   │   └── story/               #   what recent play opened, written down
+│   ├── domain/
+│   │   ├── models/              #   entities and the 5e rules as methods
+│   │   ├── dice/                #   the only randomness, plus exact probability
+│   │   ├── rules/               #   authoritative resolution
+│   │   └── combat/              #   turn order and rounds
+│   └── infrastructure/          # config, mongodb, ai
+├── configs/                     # config.yaml
+├── docs/                        # Design docs (older than the code; see CLAUDE.md)
+├── examples/                    # Runnable offline AI demo
 ├── go.mod
 └── Makefile
 ```
+
+Tests live beside the code they test, as Go intends. There is no `pkg/` or `test/`.
 
 ## Browser clients (CORS)
 
@@ -176,6 +186,7 @@ it opened.
 
 - `POST /api/v1/campaigns/:id/threads` - Open a thread
 - `GET  /api/v1/campaigns/:id/threads?status=live` - What is still outstanding
+- `GET  /api/v1/campaigns/:id/threads/:thread_id` - One thread with its beats
 - `POST /api/v1/campaigns/:id/threads/:thread_id/advance` - Record a development
 - `POST /api/v1/campaigns/:id/threads/:thread_id/resolve` - `{"disposition": "resolved"|"abandoned"|"dormant"|"reopened", "how": "..."}`
 - `POST /api/v1/campaigns/:id/consequences` - Record something the party set in motion
@@ -193,12 +204,24 @@ The people the party meets, and who remember them.
 - `GET /api/v1/campaigns/:id/npcs/:npc_id` - One NPC, with their memory of the party
 - `PUT /api/v1/campaigns/:id/npcs/:npc_id` - Edit identity and personality
 - `DELETE /api/v1/campaigns/:id/npcs/:npc_id` - Remove one
+- `POST /api/v1/campaigns/:id/npcs/:npc_id/describe` - Fill in appearance, voice, mannerisms
+  and what they know. **Fills blanks only** — anything already written is yours, and
+  disposition and memories are never touched.
 
 Disposition and memories are **earned in play, not editable**: talking to an NPC through
 `POST /campaigns/:id/actions` records the meeting, and what the party did moves their
 attitude. An NPC who has been threatened will remember it.
 
 ### Play
+
+During an active encounter, `POST /campaigns/:id/actions` is **turn-aware**: a character acts
+on their own turn, spends their action, bonus action or reaction, and is told plainly when
+something is not available ("It is Goblin's turn", "has already used their action this turn").
+Talking and saving throws are free and wait for nobody. Outside a fight there is no economy.
+
+Players can say what they mean in ordinary language — "I grab the goblin", "I disengage and
+back away from the orcs", "I stab it with my off-hand dagger", "I action surge", "I shoot the
+goblin ducking behind the crate" — and the parser maps it onto the rules.
 - `POST /api/v1/campaigns/:id/actions` - One player turn: parse, resolve, persist, narrate, log
 
 ```json
@@ -212,7 +235,14 @@ attitude. An NPC who has been threatened will remember it.
 - `GET|DELETE /api/v1/campaigns/:id/encounters/:encounter_id` - Get or delete
 - `GET /api/v1/campaigns/:id/encounters/:encounter_id/stats` - After-action summary
 - `POST /api/v1/campaigns/:id/encounters/:encounter_id/combatants` - Add a character or monster
+  (`"surprised": true` for one that did not notice the threat: it loses its first turn)
 - `POST /api/v1/campaigns/:id/encounters/:encounter_id/initiative` - Roll initiative and begin
+- `POST /api/v1/campaigns/:id/encounters/:encounter_id/resolve-turn` - **Play the current
+  monster's turn**: choose, roll, apply, narrate, advance. A player's turn comes back as
+  awaiting them rather than being played for them.
+- `POST /api/v1/campaigns/:id/encounters/:encounter_id/opportunity-attack` - A declared reaction:
+  `{"reactor": "<combatant_id>", "target": "<combatant_id>", "weapon": "Longsword"}`. Spends the
+  reaction and advances no one's turn.
 - `POST /api/v1/campaigns/:id/encounters/:encounter_id/next-turn` - Advance (ends the fight if decided)
 - `POST /api/v1/campaigns/:id/encounters/:encounter_id/end` - End with an outcome
 

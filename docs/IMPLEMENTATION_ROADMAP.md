@@ -242,12 +242,16 @@ Implement DeepSeek AI integration for narrative generation and DM functionality.
 - [x] Implement NPC dialogue generation
 - [x] Add NPC memory/relationships  (`models/npc.go`: disposition, closed-list interaction outcomes, pruned-but-not-amnesiac memory; wired into `IntentTalk`)
 - [x] Implement NPC state tracking  (alive/dead/missing, location, times met, first met, last seen)
-- [ ] Create NPC appearance generation
+- [x] Create NPC appearance generation  (`POST /campaigns/:id/npcs/:npc_id/describe` — fills blanks only, never overwrites, never touches disposition or memories)
 
 **Milestone**: NPCs feel alive with unique personalities
 
 #### Week 11: Story Adaptation
-- [ ] Implement dynamic story branches
+- [ ] Implement dynamic story branches  (**judged emergent and deliberately not built**: a
+      choice creates a Consequence, a consequence advances or opens a PlotThread, threads gate
+      a StoryArc. A separate branch graph would be a fourth thing tracking the same story,
+      which is the duplication pattern removed three times already. Revisit only with a
+      specific shape in mind.)
 - [x] Create consequence tracking  (`models.Consequence`: pending until it lands, settled once, fed into the prompt)
 - [x] Add plot thread management  (`models.PlotThread`: closed status set, bounded beats, only live ones reach the prompt; `POST /story/review` writes them down automatically)
 - [x] Implement story arc progression  (`models.StoryArc`: stages for pacing, and completion checked against the arc's own plot threads)
@@ -354,13 +358,15 @@ Implement full combat encounter management with AI integration.
 - [x] Create Combat model
 - [x] Implement initiative tracking
 - [x] Add combatant management
-- [x] Create turn order system
+- [x] Create turn order system  (ticked 2026-09-04 while the turn order was tracked but not
+      enforced: the action endpoint never asked whose turn it was and no action was ever spent.
+      Enforced 2026-09-14 — see CLAUDE.md "The action economy".)
 - [x] Implement combat state machine
 
 **Milestone**: Basic combat tracking working
 
 #### Week 14: Combat Actions
-- [x] Implement attack rolls
+- [x] Implement attack rolls  (2026-09-14: Sneak Attack, cover, two-weapon fighting, grapple/shove)
 - [x] Add damage calculation
 - [x] Create spell casting in combat  (this was marked done while only the engine primitives
       existed: there was no spell catalogue, so nothing knew what a spell *did*, and the turn
@@ -368,7 +374,7 @@ Implement full combat encounter management with AI integration.
       `rules/spellcasting.go`, and `IntentCastSpell` wired into `turn.TakeAction`.)
 - [x] Implement conditions/effects  (2026-09-05: conditions now drive advantage, automatic
       criticals, auto-failed saves and who may act -- before that they were stored and never read)
-- [x] Add movement mechanics
+- [x] Add movement mechanics  (2026-09-14: movement budget, Dash, Disengage, opportunity attacks from declared movement; no grid, deliberately)
 
 **Milestone**: Full combat action resolution
 
