@@ -151,3 +151,38 @@ func TestReviewTemperatureIsLow(t *testing.T) {
 		t.Errorf("story_review temperature = %v, want a low value", got)
 	}
 }
+
+// Multiattack used to be filtered out of the tactics menu, so every monster
+// that should attack twice attacked once. It is now offered, and it is what an
+// unusable choice falls back to.
+func TestTacticsOffersAndPrefersMultiattack(t *testing.T) {
+	var owlbear *models.Monster
+	for _, m := range models.SRDMonsters() {
+		if m.MonsterID == "srd_owlbear" {
+			copy := m
+			owlbear = &copy
+		}
+	}
+	if owlbear == nil {
+		t.Fatal("the SRD owlbear is missing")
+	}
+
+	service, stub := NewStubService(`{"action":"Wing Buffet","target":"Thistle"}`)
+	response, err := service.ChooseTactics(context.Background(), &TacticsRequest{
+		Monster: owlbear,
+		Self:    owlbear.ToCombatant("m1"),
+		Enemies: []models.Combatant{{CombatantID: "c1", Name: "Thistle", Type: "player",
+			Status: models.CombatantActive, HitPoints: models.HitPoints{Current: 20, Maximum: 20}}},
+		Round: 1,
+	})
+	if err != nil {
+		t.Fatalf("ChooseTactics: %v", err)
+	}
+
+	if !strings.Contains(stub.LastPrompt(), "Multiattack") {
+		t.Errorf("multiattack was not offered:\n%s", stub.LastPrompt())
+	}
+	if !response.Fallback || response.Action == nil || !response.Action.IsMultiattack() {
+		t.Errorf("an invented action fell back to %+v, want the owlbear's Multiattack", response.Action)
+	}
+}

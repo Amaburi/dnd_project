@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/dnd-campaign/manager/internal/domain/models"
+	"github.com/dnd-campaign/manager/internal/infrastructure/ai"
 	"github.com/dnd-campaign/manager/internal/infrastructure/database/mongodb"
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -13,11 +14,79 @@ import (
 type NPCHandler struct {
 	npcs         *mongodb.NPCRepository
 	campaignRepo *mongodb.CampaignRepository
+
+	// describer fills in who someone is. Optional: the rest of the routes work
+	// without it, NPCs are just written by hand.
+	describer *ai.Service
 }
 
 // NewNPCHandler creates a new NPC handler.
-func NewNPCHandler(npcs *mongodb.NPCRepository, campaignRepo *mongodb.CampaignRepository) *NPCHandler {
-	return &NPCHandler{npcs: npcs, campaignRepo: campaignRepo}
+func NewNPCHandler(
+	npcs *mongodb.NPCRepository,
+	campaignRepo *mongodb.CampaignRepository,
+	describer *ai.Service,
+) *NPCHandler {
+	return &NPCHandler{npcs: npcs, campaignRepo: campaignRepo, describer: describer}
+}
+
+// Describe handles POST /api/v1/campaigns/:id/npcs/:npc_id/describe
+//
+// It fills in the blanks and only the blanks. Anything already written is the
+// DM's, and a generator that quietly replaced a hand-written voice would make
+// this something you could not safely run twice.
+//
+// Disposition, memories and status are never touched: those are earned in play,
+// and a generator handing out a friendship would undo the point of tracking it.
+func (h *NPCHandler) Describe(c *gin.Context) {
+	campaignID, ok := h.resolveCampaignID(c)
+	if !ok {
+		return
+	}
+	if h.describer == nil {
+		c.JSON(http.StatusServiceUnavailable,
+			gin.H{"error": "description is not configured; no AI provider is wired up"})
+		return
+	}
+
+	ctx := c.Request.Context()
+	npc, err := h.npcs.GetNPCByNPCID(ctx, campaignID, c.Param("npc_id"))
+	if err != nil {
+		respondRepoError(c, err)
+		return
+	}
+	if npc == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "npc not found"})
+		return
+	}
+
+	var body struct {
+		Setting string `json:"setting"`
+		Tone    string `json:"tone"`
+	}
+	_ = c.ShouldBindJSON(&body)
+
+	described, err := h.describer.DescribeNPC(ctx, &ai.NPCDescriptionRequest{
+		NPC: npc, Setting: body.Setting, Tone: body.Tone,
+	})
+	if err != nil {
+		respondRepoError(c, err)
+		return
+	}
+
+	filled := described.ApplyTo(npc)
+	if len(filled) == 0 {
+		c.JSON(http.StatusOK, gin.H{
+			"npc": npc, "filled": []string{},
+			"note": "nothing was blank; existing detail is never overwritten",
+		})
+		return
+	}
+
+	if err := h.npcs.UpdateNPC(ctx, campaignID, npc); err != nil {
+		respondRepoError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"npc": npc, "filled": filled})
 }
 
 // resolveCampaignID turns the :id path segment into the campaign's business ID.
