@@ -21,7 +21,7 @@ Target gateway dapat berada di proses Go yang sama. Verifikasi sesi, kepemilikan
 
 1. Baca GET /api/v1/campaigns, pilih campaign.id berupa hex Mongo. Di bawah /api/v1/campaigns/{id}, baca /characters, /sessions/active, /scene, /events/recent dan /encounters/active secara terpisah. Jangan menggunakan ID dokumen karakter sebagai pengganti character_id logis. Jika sesi belum aktif, tawarkan buat dan mulai hanya bila berwenang.
 2. POST /api/v1/campaigns/{id}/actions membawa satu pesan. Pada kandidat gunakan Idempotency-Key UUID baru per niat. Simpan key, identitas scope dan fingerprint permintaan hingga status jelas. Kandidat membatasi input 4096. Validasi ulang handler sebelum membuat klien.
-   
+
    ```json
    {"character_id":"nara","input":"Aku mendekatkan kunci ke lonceng."}
    ```
