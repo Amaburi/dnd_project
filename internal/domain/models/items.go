@@ -165,6 +165,11 @@ type InventoryItem struct {
 
 	Weapon *WeaponProperties `json:"weapon,omitempty" bson:"weapon,omitempty"`
 	Armor  *ArmorProperties  `json:"armor,omitempty" bson:"armor,omitempty"`
+
+	// Consumable is what one use does, for a potion or anything else a use
+	// spends. A campaign's own item carries its own numbers; an entry typed by
+	// name alone falls back to the catalogue in consumables.go.
+	Consumable *ConsumableProperties `json:"consumable,omitempty" bson:"consumable,omitempty"`
 }
 
 // TotalWeight is the weight of the whole stack.
