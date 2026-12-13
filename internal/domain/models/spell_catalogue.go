@@ -172,6 +172,19 @@ type SpellDefinition struct {
 
 	Resolution SpellResolution `json:"resolution"`
 
+	// CastingTime is what casting spends. Empty means one action, which is
+	// most spells; the exceptions are what the action economy turns on.
+	CastingTime ActionCost `json:"casting_time,omitempty"`
+
+	// Area marks a spell that fills a space rather than picking a creature.
+	// It matters for total cover, which stops a spell from targeting a
+	// creature directly but not from reaching it inside an area.
+	Area bool `json:"area,omitempty"`
+
+	// IgnoresCover is Sacred Flame's clause: the target gains no benefit from
+	// cover for the saving throw.
+	IgnoresCover bool `json:"ignores_cover,omitempty"`
+
 	// SaveAbility and HalfOnSave apply to SpellResolutionSave. A spell that
 	// deals no damage cannot halve any, which Validate enforces.
 	SaveAbility Ability `json:"save_ability,omitempty"`
@@ -203,6 +216,22 @@ type SpellDefinition struct {
 	// would resolve a save that changed nothing.
 	Condition Condition `json:"condition,omitempty"`
 
+	// Effect is how that condition ends and what comes with it. Each spell
+	// ends its condition differently, and treating them all as "until
+	// concentration breaks" held a paralysed creature for a whole fight.
+	Effect SpellEffect `json:"effect,omitempty"`
+
+	// HumanoidOnly is Hold Person's and Charm Person's restriction on target.
+	HumanoidOnly bool `json:"humanoid_only,omitempty"`
+
+	// ExcludesTypes are the creature types a spell says it does not affect:
+	// Hold Monster holds anything except the undead.
+	ExcludesTypes []string `json:"excludes_types,omitempty"`
+
+	// SaveAdvantageInCombat is Charm Person's: the target saves with advantage
+	// if the caster or their companions are fighting it.
+	SaveAdvantageInCombat bool `json:"save_advantage_in_combat,omitempty"`
+
 	Concentration bool `json:"concentration,omitempty"`
 	Ritual        bool `json:"ritual,omitempty"`
 
@@ -212,6 +241,14 @@ type SpellDefinition struct {
 
 	Classes []Class `json:"classes"`
 	Source  string  `json:"source"`
+}
+
+// CastingCost is what casting this spell spends.
+func (s SpellDefinition) CastingCost() ActionCost {
+	if s.CastingTime == "" {
+		return CostAction
+	}
+	return s.CastingTime
 }
 
 // IsCantrip reports whether the spell is cast without a slot.
@@ -298,6 +335,11 @@ func (s SpellDefinition) Validate() error {
 	if s.Level < 0 || s.Level > 9 {
 		problems = append(problems, fmt.Sprintf("level %d is outside 0-9", s.Level))
 	}
+	switch s.CastingTime {
+	case "", CostAction, CostBonusAction, CostReaction, CostLonger:
+	default:
+		problems = append(problems, fmt.Sprintf("casting time %q is not a spell casting time", s.CastingTime))
+	}
 	if s.Resolution == SpellResolutionSave && !s.SaveAbility.Valid() {
 		problems = append(problems, "a saving throw spell must name the save")
 	}
@@ -319,6 +361,11 @@ func (s SpellDefinition) Validate() error {
 	if s.Projectiles < 0 || s.UpcastProjectiles < 0 {
 		problems = append(problems, "a negative projectile count")
 	}
+	for _, excluded := range s.ExcludesTypes {
+		if strings.TrimSpace(excluded) == "" {
+			problems = append(problems, "an excluded creature type with no name")
+		}
+	}
 	if s.Condition != "" && !s.Condition.Valid() {
 		problems = append(problems, fmt.Sprintf("unknown condition %q", s.Condition))
 	}
@@ -328,6 +375,7 @@ func (s SpellDefinition) Validate() error {
 	if s.AddsAbilityModifier && !s.Heals() && !s.DealsDamage() {
 		problems = append(problems, "nothing for the ability modifier to apply to")
 	}
+	problems = append(problems, s.validateEffect()...)
 
 	for label, dice := range map[string]DamageDice{
 		"damage": s.Damage, "upcast damage": s.UpcastDamage,
