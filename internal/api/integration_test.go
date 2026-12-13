@@ -92,7 +92,7 @@ func newHarness(t *testing.T, replies ...string) *harness {
 		handlers.NewCombatHandler(encounters, characters, monsters, sessions, campaigns, roller,
 			encounter.NewService(encounters, monsters, characters, events, narrator, rules.NewEngine(roller))),
 		handlers.NewDiceHandler(roller),
-		handlers.NewNPCHandler(npcs, campaigns),
+		handlers.NewNPCHandler(npcs, campaigns, nil),
 		handlers.NewStoryHandler(story, campaigns, nil),
 		handlers.NewLocationHandler(locations, campaigns),
 	)

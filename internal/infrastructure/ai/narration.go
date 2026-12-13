@@ -114,6 +114,13 @@ func (s *Service) NarrateCast(ctx context.Context, req *NarrationRequest) (*Narr
 	return s.narrate(ctx, "spell_narration", req, 300)
 }
 
+// NarrateItemUse describes an item the engine has already resolved.
+//
+// Pass rules.ItemUseResult.Facts() straight through.
+func (s *Service) NarrateItemUse(ctx context.Context, req *NarrationRequest) (*NarrationResponse, error) {
+	return s.narrate(ctx, "item_narration", req, 200)
+}
+
 // NarrateCheck describes an ability check, skill check or saving throw the
 // engine has already resolved.
 //

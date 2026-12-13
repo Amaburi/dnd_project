@@ -18,6 +18,7 @@ func attackFacts() map[string]string {
 		"damage_total": "9", "damage_type": "piercing",
 		"damage_expression": "1d8+4", "damage_affinity": "normal",
 		"target_status": "dead", "target_hp": "0/7",
+		"sneak_attack": "no", "off_hand": "no", "cover": "none", "rider": "none",
 		"fact_summary": "Thistle hits Goblin with Rapier for 9 piercing damage; Goblin dies",
 	}
 }
@@ -175,7 +176,7 @@ func castFacts() map[string]string {
 		"target": "Goblin", "outcome": "hit", "projectiles": "3", "hits": "3",
 		"damage_total": "10", "damage_type": "force", "damage_affinity": "normal",
 		"healing": "0", "condition": "none",
-		"save_ability": "none", "save_dc": "0", "save_total": "none", "save_automatic": "no",
+		"save_ability": "none", "save_dc": "0", "save_total": "none", "save_automatic": "no", "save_legendary": "no",
 		"target_hp": "0/7", "target_status": "dead",
 		"fact_summary": "Alaric casts Magic Missile for 10 force damage; Goblin dies",
 	}
@@ -213,6 +214,14 @@ func TestEveryTemplateHasACaller(t *testing.T) {
 			_, err := service.NarrateCast(ctx, &NarrationRequest{Facts: castFacts()})
 			return err
 		},
+		"item_narration": func() error {
+			_, err := service.NarrateItemUse(ctx, &NarrationRequest{Facts: map[string]string{
+				"user": "Thistle", "item": "Potion of Healing", "target": "Thistle",
+				"healing": "8", "consumed": "yes", "target_hp": "18/33",
+				"target_status": "active", "fact_summary": "Thistle drinks a Potion of Healing, restoring 8 hit points",
+			}})
+			return err
+		},
 		"check_narration": func() error {
 			_, err := service.NarrateCheck(ctx, &NarrationRequest{Facts: checkFacts()})
 			return err
@@ -242,6 +251,14 @@ func TestEveryTemplateHasACaller(t *testing.T) {
 		},
 		"history_summary": func() error {
 			_, err := service.SummarizeHistory(ctx, "", []string{"They set out."})
+			return err
+		},
+		"npc_appearance": func() error {
+			stub.Replies = []string{`{"appearance":"Broad and soft-handed."}`}
+			stub.Requests = nil
+			_, err := service.DescribeNPC(ctx, &NPCDescriptionRequest{
+				NPC: &models.NPC{Name: "Toblen", CampaignID: "c", Status: models.NPCAlive},
+			})
 			return err
 		},
 		"story_review": func() error {

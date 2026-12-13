@@ -61,7 +61,7 @@ Reply with ONE JSON object and nothing else. No prose, no markdown fence, no exp
 ## Schema
 
 {
-  "action": "attack" | "skill_check" | "saving_throw" | "cast_spell" | "use_item" | "move" | "talk" | "narrative" | "unclear",
+  "action": "attack" | "skill_check" | "saving_throw" | "cast_spell" | "use_item" | "move" | "talk" | "interact" | "combat_action" | "narrative" | "unclear",
   "target": "exact name from Targets in play, or empty",
   "skill": "one of the listed skills, or empty",
   "ability": "strength|dexterity|constitution|intelligence|wisdom|charisma, or empty",
@@ -70,6 +70,13 @@ Reply with ONE JSON object and nothing else. No prose, no markdown fence, no exp
   "item": "exact name from Items carried, or empty",
   "slot_level": 0,
   "advantage": "" | "attacker_unseen" | "ally_helping" | "target_unseen" | "awkward_position",
+  "maneuver": "" | "off_hand" | "grapple" | "shove_prone" | "shove_away",
+  "combat_action": "" | "dash" | "disengage" | "dodge" | "action_surge" | "escape" | "stand_up",
+  "stand_up": false,
+  "leaving": ["exact names from Targets in play whose reach a move leaves"],
+  "feet": 0,
+  "cover": "" | "half" | "three_quarters" | "total",
+  "ally_beside_target": false,
   "interaction": "" | "examine" | "search" | "open" | "close" | "unlock" | "move" | "climb" | "pull" | "push" | "read" | "take" | "break" | "listen" | "touch",
   "npc_outcome": "" | "helped" | "kept_promise" | "paid_generously" | "saved_life" | "defended_them" | "insulted" | "threatened" | "stole_from" | "broke_promise" | "attacked" | "killed_someone_they_loved",
   "suggested_dc": 5 | 10 | 15 | 20 | 25 | 30,
@@ -89,7 +96,22 @@ Reply with ONE JSON object and nothing else. No prose, no markdown fence, no exp
   people present, or leave it empty if they are speaking to no one in
   particular.
 - "cast_spell" when the player casts something on the Spells known list. Set
-  "target" when the spell is aimed at a creature.
+  "target" when the spell is aimed at a creature -- a monster from Targets in
+  play, or a name from Party members for a helpful spell such as healing.
+- "attack" with a "maneuver" when the player does something special instead of
+  an ordinary swing: grabbing a creature is "grapple", knocking it down is
+  "shove_prone", pushing it back is "shove_away", and a second attack with a
+  weapon in the other hand is "off_hand". Otherwise leave "maneuver" "".
+- "combat_action" for Dash (running), Disengage (backing out of melee safely),
+  Dodge (focusing entirely on defence) or a fighter's Action Surge (pushing for
+  an extra action). Set "combat_action" to which one. Breaking out of a grapple,
+  a web or entangling plants is "escape"; getting up off the ground and doing
+  nothing else is "stand_up".
+- Set "stand_up" true when the player gets up AND does something else in the
+  same sentence ("I scramble up and stab it"); the other thing is the action.
+- "move" when the player goes somewhere. If they are moving away from creatures
+  they are fighting, list those creatures in "leaving" -- that decides who gets
+  to strike at them as they go. Set "feet" only if they state a distance.
 - "skill_check" when success is uncertain and a listed skill decides it.
 - "saving_throw" only when something is being resisted, not attempted.
 - "narrative" when nothing is at stake: looking, talking to no one, describing.
@@ -120,6 +142,9 @@ Reply with ONE JSON object and nothing else. No prose, no markdown fence, no exp
   what they said, not judging whether the NPC should like them more: the amount
   is fixed per outcome and is not yours to set. An unrecognised value is
   discarded and moves nothing.
+- "cover" and "ally_beside_target" describe the target, and only as the player
+  described it: "the goblin ducking behind the crate" is half cover; "while
+  Brakka keeps it busy" is ally_beside_target. Never infer either from nothing.
 - "slot_level" is only for cast_spell. Use 0 unless the player explicitly says
   they are casting at a higher level ("fireball at 5th level"); 0 means the
   spell's own level. Never raise it on the player's behalf -- spending a bigger
@@ -151,7 +176,31 @@ than a non-event.`,
 - Weapon: {{weapon}}
 - Outcome: {{outcome}} (hit: {{hit}}, critical: {{critical}})
 - Damage dealt: {{damage_total}} {{damage_type}} ({{damage_affinity}})
+- Sneak Attack landed: {{sneak_attack}}; off-hand strike: {{off_hand}}; target's cover: {{cover}}
+- Beyond the damage: {{rider}}
 - Target now: {{target_hp}} hit points, status {{target_status}}
+- Engine summary: {{fact_summary}}
+
+Scene: {{context}}`,
+		},
+
+		// Drinking a potion is neither a swing nor a spell: there is no roll to
+		// hit, no save, and the interesting number is what was restored.
+		"item_narration": {
+			System: `You narrate one use of an item in a D&D 5e game. Voice: {{narrative_voice}}. Tone: {{combat_tone}}.
+
+` + narrationContract + `
+
+One or two sentences. A potion is a swallow and a warmth, not a cutscene. If the
+item was poured into someone else, it is being administered, not drunk. Never
+say the item did more than the facts say it did.`,
+			User: `FACTS (authoritative):
+- User: {{user}}
+- Item: {{item}}
+- Used on: {{target}}
+- Hit points restored: {{healing}}
+- The item was used up: {{consumed}}
+- {{target}} now: {{target_hp}} hit points, status {{target_status}}
 - Engine summary: {{fact_summary}}
 
 Scene: {{context}}`,
@@ -176,7 +225,7 @@ failing to occur.`,
 - Outcome: {{outcome}}
 - Projectiles: {{projectiles}}, of which {{hits}} landed
 - Saving throw: {{save_ability}} against DC {{save_dc}}, target rolled {{save_total}}
-  (automatic failure, no roll made: {{save_automatic}})
+  (automatic failure, no roll made: {{save_automatic}}; failed but resisted through legendary resistance: {{save_legendary}})
 - Damage dealt: {{damage_total}} {{damage_type}} ({{damage_affinity}})
 - Hit points restored: {{healing}}
 - Condition imposed: {{condition}}
@@ -214,6 +263,7 @@ Reply with ONE JSON object and nothing else.
   "action": "exact name from the Actions list",
   "target": "exact name from the Enemies list",
   "retreat": true | false,
+  "escape": true | false,
   "rationale": "one short sentence"
 }
 
@@ -227,7 +277,11 @@ Reply with ONE JSON object and nothing else.
   of tactics would not know who is wounded.
 - Set "retreat" when this creature would rather leave than keep fighting -- a
   beast at a few hit points, or a coward whose allies have fallen. It is not a
-  surrender, only an intent.
+  surrender, only an intent. A creature that cannot move cannot retreat.
+- Set "escape" to spend the whole turn breaking free of what holds you, instead
+  of attacking. Only when "Breaking free" lists something. Restrained is worth
+  escaping -- it spoils your attacks and your defence; being grappled only
+  stops you moving, and you can still attack the one holding you.
 
 ## Hard constraints
 
@@ -243,6 +297,9 @@ Your traits: {{traits}}
 
 Actions available:
 {{actions}}
+
+Breaking free:
+{{escape}}
 
 Enemies:
 {{enemies}}
@@ -351,6 +408,43 @@ Current Context:
 - Location: {{location}}
 - Party Status: {{party_status}}
 - Recent Events: {{recent_events}}`,
+		},
+
+		// npc_appearance fills in who someone is, so a DM who names a person
+		// mid-scene does not have to invent them on the spot -- and so the
+		// same person sounds the same next session.
+		"npc_appearance": {
+			System: `You describe a single person in a Dungeons & Dragons world. You are a character artist, not a Dungeon Master.
+
+Give them a body, a voice and a want. Keep it ordinary and specific: a
+particular apron, a particular habit. Most people in a world are not remarkable,
+and a cast where everyone is remarkable has no one in it.
+
+The rules:
+- Describe the person and nothing else. This is a character sheet, not a plot: do not invent quests, prophecies, secret heirs or hidden powers.
+- Do not invent events that have happened, or anything about the party. You have never met them.
+- Build on what is already known below rather than contradicting it.
+- "knowledge" is what this person could plausibly tell someone over a counter: local, mundane, at most a few items. Not secrets that decide a campaign.
+
+Reply with ONE JSON object and nothing else. No prose, no markdown fence.
+
+{
+  "appearance": "one or two sentences",
+  "personality": "one sentence",
+  "voice": "how they sound",
+  "mannerisms": "one habit",
+  "motivations": "what they want, one sentence",
+  "knowledge": ["a thing they could tell you", "another"]
+}`,
+			User: `Name: {{npc_name}}
+Role: {{npc_role}}
+Race: {{npc_race}}
+Usually found: {{npc_location}}
+Setting: {{setting}}
+Tone: {{tone}}
+
+Already established about them, do not contradict:
+{{known}}`,
 		},
 
 		"npc_dialogue": {
@@ -583,9 +677,11 @@ var TemperatureSettings = map[string]float64{
 	"action_narration":      0.7,
 	"spell_narration":       0.7,
 	"check_narration":       0.6,
+	"item_narration":        0.6,
 	"combat_resolution":     0.3, // Consistent, predictable
 	"narrative_description": 0.7, // Creative
 	"npc_dialogue":          0.6, // Consistent character voice
+	"npc_appearance":        0.8, // Invention is the point here, unlike elsewhere
 	"story_adaptation":      0.8, // Creative, surprising
 	"dice_interpretation":   0.5, // Balanced
 	"character_backstory":   0.7, // Creative

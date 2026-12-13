@@ -16,6 +16,8 @@ package encounter
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/dnd-campaign/manager/internal/domain/combat"
@@ -44,7 +46,11 @@ type (
 	// party would heal itself simply by leaving the fight.
 	CharacterStore interface {
 		GetCharacterByCharacterID(ctx context.Context, characterID string) (*models.Character, error)
-		UpdateHitPoints(ctx context.Context, campaignID, characterID string, hp models.HitPoints) error
+		UpdateVitals(ctx context.Context, campaignID, characterID string, hp models.HitPoints, saves models.DeathSaves) error
+
+		// UpdateExperience writes a character's new experience total: the
+		// party is paid when a fight is won.
+		UpdateExperience(ctx context.Context, characterID string, xp int) error
 		UpdateSpellSlots(ctx context.Context, characterID string, spells models.Spells) error
 	}
 
@@ -57,6 +63,7 @@ type (
 	Narrator interface {
 		ChooseTactics(ctx context.Context, req *ai.TacticsRequest) (*ai.TacticsResponse, error)
 		NarrateAction(ctx context.Context, req *ai.NarrationRequest) (*ai.NarrationResponse, error)
+		NarrateCheck(ctx context.Context, req *ai.NarrationRequest) (*ai.NarrationResponse, error)
 	}
 )
 
@@ -103,24 +110,53 @@ type Result struct {
 	// one is not a choice, so it is not left to the player.
 	DeathSave *rules.DeathSaveResult `json:"death_save,omitempty"`
 
-	Target    string              `json:"target,omitempty"`
-	Action    string              `json:"action,omitempty"`
-	Attack    *rules.AttackResult `json:"attack,omitempty"`
-	Rationale string              `json:"rationale,omitempty"`
+	Target    string `json:"target,omitempty"`
+	Action    string `json:"action,omitempty"`
+	Rationale string `json:"rationale,omitempty"`
+
+	// Attacks is every attack the turn made, in order; Attack is the first,
+	// kept for callers that only ever expected one. A multiattack is several.
+	Attack      *rules.AttackResult  `json:"attack,omitempty"`
+	Attacks     []rules.AttackResult `json:"attacks,omitempty"`
+	Multiattack bool                 `json:"multiattack,omitempty"`
+
+	// Fled reports a monster that took the Disengage action and left the fight.
+	Fled bool `json:"fled,omitempty"`
+
+	// Fleeing reports a creature that spent its turn running because a spell
+	// made it -- Fear. It is still in the fight.
+	Fleeing bool `json:"fleeing,omitempty"`
+
+	// StoodUp reports a prone monster that got to its feet first.
+	StoodUp bool `json:"stood_up,omitempty"`
+
+	// Escape is a turn spent breaking free of a web or a grapple.
+	Escape *rules.EscapeResult `json:"escape,omitempty"`
+
+	// EndOfTurn is what the turn's end brought: repeated saves, and effects
+	// that ran out. EffectsEnded is everything else that ended -- a grapple
+	// whose grappler fell, a spell whose concentration broke.
+	EndOfTurn    *rules.EndOfTurn     `json:"end_of_turn,omitempty"`
+	EffectsEnded []models.EndedEffect `json:"effects_ended,omitempty"`
 
 	// Fallback reports that the model's choice was unusable and a default was
 	// substituted, rather than the turn being lost.
 	Fallback     bool   `json:"fallback,omitempty"`
 	FallbackNote string `json:"fallback_note,omitempty"`
 
-	// Concentration is the save a damaged caster made to hold their spell, set
-	// only when there was a spell at risk.
-	Concentration *rules.ConcentrationResult `json:"concentration,omitempty"`
+	// Concentration is the first save a damaged caster made to hold their
+	// spell; ConcentrationChecks is every one, because each hit of a
+	// multiattack is its own instance of damage and its own save.
+	Concentration       *rules.ConcentrationResult  `json:"concentration,omitempty"`
+	ConcentrationChecks []rules.ConcentrationResult `json:"concentration_checks,omitempty"`
 
 	Narration string `json:"narration,omitempty"`
 
 	NextCombatant string `json:"next_combatant,omitempty"`
 	Outcome       string `json:"outcome,omitempty"`
+
+	// XP is what a won fight paid the party, set on the turn that ended it.
+	XP *models.XPAward `json:"xp,omitempty"`
 
 	Event      *models.StoryEvent `json:"event,omitempty"`
 	TokensUsed int                `json:"tokens_used"`
@@ -205,6 +241,35 @@ func (s *Service) ResolveTurn(ctx context.Context, campaignID, encounterID strin
 		return result, nil
 	}
 
+	// A monster on the ground gets up before anything else, as any DM plays it:
+	// staying prone costs it its attacks and hands the party advantage. It costs
+	// half its speed, and is refused at speed 0 -- a grappled creature stays down.
+	if current.HasCondition(models.ConditionProne) && current.StandUp() == nil {
+		result.StoodUp = true
+	}
+
+	// Fear decides the turn before the creature does: it must Dash away from
+	// what it fears. Held fast, it has nowhere to run and fights on.
+	if effect, compelled := current.CompelledToFlee(); compelled {
+		if canMove, _ := current.CanMove(); canMove {
+			if _, err := current.Spend(models.CostAction); err != nil {
+				result.Skipped, result.SkipReason = true, err.Error()
+			} else {
+				current.MovementRemaining += current.Speed
+				result.Fleeing, result.Action = true, "Dash"
+				from := effect.Source
+				if source := find(encounter, effect.SourceID); source != nil {
+					from = source.Name
+				}
+				result.Narration = fmt.Sprintf("%s flees in terror from %s.", current.Name, from)
+			}
+			if err := s.finish(ctx, campaignID, tracker, result, started); err != nil {
+				return nil, err
+			}
+			return result, nil
+		}
+	}
+
 	monster, err := s.monsters.GetMonsterByMonsterID(ctx, campaignID, current.SourceID)
 	if err != nil {
 		return nil, err
@@ -234,6 +299,39 @@ func (s *Service) ResolveTurn(ctx context.Context, campaignID, encounterID strin
 	result.Rationale = tactics.Choice.Rationale
 	result.Fallback, result.FallbackNote = tactics.Fallback, tactics.FallbackNote
 
+	// A creature that wants out takes the Disengage action and leaves. It
+	// provokes nothing, which is the point of disengaging, and costs no
+	// narration call: the engine's sentence is enough for a retreat. A creature
+	// that cannot move cannot leave, and plays its turn instead.
+	canMove, _ := current.CanMove()
+	if tactics.Choice.Retreat && canMove {
+		if _, err := current.Spend(models.CostAction); err != nil {
+			result.Skipped, result.SkipReason = true, err.Error()
+		} else {
+			current.Disengaged = true
+			current.Status = models.CombatantFled
+			result.Fled = true
+			result.Action = "Disengage"
+			result.Narration = fmt.Sprintf("%s disengages and flees the fight.", current.Name)
+		}
+		if err := s.finish(ctx, campaignID, tracker, result, started); err != nil {
+			return nil, err
+		}
+		return result, nil
+	}
+
+	if tactics.Choice.Escape {
+		if held := current.Escapable(); len(held) > 0 {
+			if err := s.escape(ctx, campaignID, tracker, current, monster, held[0], result); err != nil {
+				return nil, err
+			}
+			if err := s.finish(ctx, campaignID, tracker, result, started); err != nil {
+				return nil, err
+			}
+			return result, nil
+		}
+	}
+
 	if tactics.Action == nil || tactics.Target == nil {
 		result.Skipped, result.SkipReason = true, "no usable action was available"
 		if err := s.finish(ctx, campaignID, tracker, result, started); err != nil {
@@ -241,7 +339,26 @@ func (s *Service) ResolveTurn(ctx context.Context, campaignID, encounterID strin
 		}
 		return result, nil
 	}
+
+	sequence := attackSequence(monster, *tactics.Action)
+	if len(sequence) == 0 {
+		result.Skipped, result.SkipReason = true, fmt.Sprintf("%s has no attack it can roll", tactics.Action.Name)
+		if err := s.finish(ctx, campaignID, tracker, result, started); err != nil {
+			return nil, err
+		}
+		return result, nil
+	}
+
+	// One action, however many attacks it contains.
+	if _, err := current.Spend(models.CostAction); err != nil {
+		result.Skipped, result.SkipReason = true, err.Error()
+		if err := s.finish(ctx, campaignID, tracker, result, started); err != nil {
+			return nil, err
+		}
+		return result, nil
+	}
 	result.Action = tactics.Action.Name
+	result.Multiattack = tactics.Action.IsMultiattack()
 
 	// The target is resolved against the encounter's own slice, so damage
 	// lands on the combatant the tracker is tracking rather than on a copy.
@@ -249,29 +366,56 @@ func (s *Service) ResolveTurn(ctx context.Context, campaignID, encounterID strin
 	if target == nil {
 		return nil, models.Invalid("%s is not in this encounter", tactics.Target.Name)
 	}
-	result.Target = target.Name
 
-	attack, err := s.engine.MonsterAttack(current, *tactics.Action, target, models.RollNormal)
-	if err != nil {
-		return nil, err
-	}
-	result.Attack = &attack
-	current.ActionUsed = true
+	saves := s.saveModifiers(ctx, campaignID)
+	for _, action := range sequence {
+		// An attack that has dropped its target moves on rather than swinging
+		// at a body. It moves to someone still standing: finishing off the
+		// dying is a choice this policy does not make for the monster.
+		if target.IsOut() {
+			if target = nextTarget(encounter, current); target == nil {
+				break
+			}
+		}
 
-	if err := s.persistTarget(ctx, campaignID, target); err != nil {
-		return nil, err
-	}
-
-	// Damage threatens a held spell. Without this, concentration is a label
-	// rather than a cost: the wizard holds Hold Person through the whole fight.
-	if attack.Damage != nil && attack.Damage.Dealt > 0 {
-		if err := s.threatenConcentration(ctx, campaignID, encounter, target, attack.Damage.Dealt, result); err != nil {
+		attack, err := s.engine.MonsterAttackWith(current, action, target, rules.MonsterAttackOptions{
+			TargetSave: saves.forTarget(target), Now: encounter.CombatState.Stamp(),
+		})
+		// A store failure behind the target's save outranks the refusal it
+		// caused.
+		if saves.err != nil {
+			return nil, saves.err
+		}
+		if err != nil {
 			return nil, err
+		}
+		result.Attacks = append(result.Attacks, attack)
+
+		if err := s.persistTarget(ctx, campaignID, target); err != nil {
+			return nil, err
+		}
+		// Each hit is its own instance of damage, and so its own threat to a
+		// held spell.
+		if attack.Damage != nil && attack.Damage.Dealt > 0 {
+			if err := s.threatenConcentration(ctx, campaignID, encounter, target, attack.Damage.Dealt, result); err != nil {
+				return nil, err
+			}
+			tracker.RecordDamage(current.Name, target.Name, attack.Damage.Dealt, attack.Damage.Type)
 		}
 	}
 
+	if len(result.Attacks) == 0 {
+		result.Skipped, result.SkipReason = true, "there is no one left standing to attack"
+		if err := s.finish(ctx, campaignID, tracker, result, started); err != nil {
+			return nil, err
+		}
+		return result, nil
+	}
+	result.Attack = &result.Attacks[0]
+	result.Target = result.Attacks[0].Target
+
 	narration, err := s.narrator.NarrateAction(ctx, &ai.NarrationRequest{
-		Facts:   attack.Facts(),
+		Facts:   combinedFacts(result.Attacks, tactics.Action.Name),
 		Context: fmt.Sprintf("round %d of a fight", tracker.Round()),
 	})
 	if err != nil {
@@ -280,16 +424,168 @@ func (s *Service) ResolveTurn(ctx context.Context, campaignID, encounterID strin
 	result.Narration = narration.Text
 	result.TokensUsed += narration.TokensUsed
 	result.Cost += narration.Cost
-
 	tracker.RecordNarration(narration.Text)
-	if attack.Damage != nil && attack.Damage.Dealt > 0 {
-		tracker.RecordDamage(current.Name, target.Name, attack.Damage.Dealt, attack.Damage.Type)
-	}
 
 	if err := s.finish(ctx, campaignID, tracker, result, started); err != nil {
 		return nil, err
 	}
 	return result, nil
+}
+
+// OpportunityAttack resolves a declared reaction: the reactor strikes a creature
+// that left its reach.
+//
+// Declared, because nothing here models where anyone stands, and because a
+// player's reaction is the player's choice to make. It spends the reactor's
+// reaction and advances no one's turn -- a reaction happens inside someone
+// else's.
+func (s *Service) OpportunityAttack(
+	ctx context.Context,
+	campaignID, encounterID, reactorID, targetID, weaponName string,
+) (*Result, error) {
+	started := time.Now()
+
+	encounter, err := s.encounters.GetEncounterByEncounterID(ctx, campaignID, encounterID)
+	if err != nil {
+		return nil, err
+	}
+	if encounter == nil {
+		return nil, models.NotFound("encounter")
+	}
+	tracker := combat.NewTracker(encounter)
+	if tracker.Phase() != models.PhaseActive {
+		return nil, models.Invalid("the encounter is %s; reactions happen during a fight", tracker.Phase())
+	}
+	if err := s.refresh(ctx, campaignID, encounter); err != nil {
+		return nil, err
+	}
+
+	reactor, target := find(encounter, reactorID), find(encounter, targetID)
+	switch {
+	case reactor == nil:
+		return nil, models.Invalid("%q is not in this encounter", reactorID)
+	case target == nil:
+		return nil, models.Invalid("%q is not in this encounter", targetID)
+	case target.IsOut():
+		return nil, models.Invalid("%s is no longer in the fight", target.Name)
+	case reactor.Side() == target.Side():
+		return nil, models.Invalid("an opportunity attack is made against an enemy, and %s is on %s's side",
+			target.Name, reactor.Name)
+	}
+
+	result := &Result{Round: tracker.Round(), Actor: reactor.Name, Target: target.Name, Action: "Opportunity Attack"}
+	var attack rules.AttackResult
+
+	switch reactor.SourceType {
+	case models.SourceMonster:
+		monster, err := s.monsters.GetMonsterByMonsterID(ctx, campaignID, reactor.SourceID)
+		if err != nil {
+			return nil, err
+		}
+		if monster == nil {
+			return nil, models.NotFound("monster " + reactor.SourceID)
+		}
+		saves := s.saveModifiers(ctx, campaignID)
+		attack, err = s.engine.MonsterOpportunityAttackWith(reactor, monster, target, rules.MonsterAttackOptions{
+			TargetSave: saves.forTarget(target), Now: encounter.CombatState.Stamp(),
+		})
+		// A store failure behind the target's save outranks the refusal it
+		// caused.
+		if saves.err != nil {
+			return nil, saves.err
+		}
+		if err != nil {
+			return nil, err
+		}
+
+	case models.SourceCharacter:
+		character, err := s.characters.GetCharacterByCharacterID(ctx, reactor.SourceID)
+		if err != nil {
+			return nil, err
+		}
+		if character == nil {
+			return nil, models.NotFound("character " + reactor.SourceID)
+		}
+		weapon, ok := meleeWeapon(character, weaponName)
+		if !ok {
+			return nil, models.Invalid("%s has no melee weapon to make an opportunity attack with", character.Name)
+		}
+		now := encounter.CombatState.Stamp()
+		attack, err = s.engine.CharacterOpportunityAttack(character, reactor, weapon, target,
+			rules.AttackOptions{SneakAttackAvailable: reactor.CanSneakAttack(now)})
+		if err != nil {
+			return nil, err
+		}
+		if attack.SneakAttack {
+			reactor.UseSneakAttack(now)
+		}
+
+	default:
+		return nil, models.Invalid("%s cannot take reactions here", reactor.Name)
+	}
+
+	result.Attacks = []rules.AttackResult{attack}
+	result.Attack = &result.Attacks[0]
+
+	if err := s.persistTarget(ctx, campaignID, target); err != nil {
+		return nil, err
+	}
+	if attack.Damage != nil && attack.Damage.Dealt > 0 {
+		if err := s.threatenConcentration(ctx, campaignID, encounter, target, attack.Damage.Dealt, result); err != nil {
+			return nil, err
+		}
+		tracker.RecordDamage(reactor.Name, target.Name, attack.Damage.Dealt, attack.Damage.Type)
+	}
+
+	// Saved before narration, for the same reason a turn is: the damage is
+	// already on the statblock, and losing the spent reaction would let it be
+	// taken again.
+	result.EffectsEnded = append(result.EffectsEnded, encounter.SweepEffects()...)
+	if err := s.encounters.SaveEncounterState(ctx, campaignID, encounter); err != nil {
+		return nil, err
+	}
+
+	narration, err := s.narrator.NarrateAction(ctx, &ai.NarrationRequest{
+		Facts:   attack.Facts(),
+		Context: fmt.Sprintf("an opportunity attack during round %d", tracker.Round()),
+	})
+	if err != nil {
+		return nil, err
+	}
+	result.Narration = narration.Text
+	result.TokensUsed, result.Cost = narration.TokensUsed, narration.Cost
+	tracker.RecordNarration(narration.Text)
+
+	if outcome, decided := tracker.EndIfDecided(); decided {
+		result.Outcome = outcome
+	}
+	award, err := s.payExperience(ctx, campaignID, encounter, result.Outcome)
+	if err != nil {
+		return nil, err
+	}
+	result.XP = award
+	if err := s.logTurn(ctx, encounter, result); err != nil {
+		return nil, err
+	}
+	if err := s.encounters.SaveEncounterState(ctx, campaignID, encounter); err != nil {
+		return nil, err
+	}
+	result.Elapsed = time.Since(started)
+	return result, nil
+}
+
+// meleeWeapon finds a character's melee weapon by name, or their first one.
+func meleeWeapon(character *models.Character, name string) (models.InventoryItem, bool) {
+	candidates := append(append([]models.InventoryItem(nil), character.Equipment.Weapons...), character.Inventory...)
+	for _, item := range candidates {
+		if item.Weapon == nil || item.Weapon.RangeNormal > 0 {
+			continue
+		}
+		if name == "" || strings.EqualFold(item.Name, name) {
+			return item, true
+		}
+	}
+	return models.InventoryItem{}, false
 }
 
 // finish logs the turn, advances the order, ends a decided fight and saves.
@@ -305,7 +601,21 @@ func (s *Service) finish(
 ) error {
 	encounter := tracker.Encounter()
 
-	if result.Attack != nil || result.Skipped || result.DeathSave != nil {
+	// The turn ends before it is logged, so the log carries what its end
+	// brought: the save that broke Hold Person is part of the goblin's turn.
+	if current, ok := tracker.Current(); ok {
+		end, err := s.endTurn(ctx, campaignID, encounter, current, result.Fleeing)
+		if err != nil {
+			return err
+		}
+		if !end.IsEmpty() {
+			result.EndOfTurn = &end
+		}
+	}
+	result.EffectsEnded = append(result.EffectsEnded, encounter.SweepEffects()...)
+
+	if result.Attack != nil || result.Skipped || result.DeathSave != nil || result.Fled ||
+		result.Fleeing || result.Escape != nil {
 		if err := s.logTurn(ctx, encounter, result); err != nil {
 			return err
 		}
@@ -317,7 +627,17 @@ func (s *Service) finish(
 		result.Outcome = outcome
 	} else if next, ok := tracker.NextTurn(); ok {
 		result.NextCombatant = next.Name
+		// "Until your next turn" runs out as that turn begins, which is now.
+		result.EffectsEnded = append(result.EffectsEnded,
+			encounter.ExpireAtTurnStart(next.CombatantID, encounter.CombatState.Stamp())...)
 	}
+
+	// A won fight pays the party, once, before the encounter is written down.
+	award, err := s.payExperience(ctx, campaignID, encounter, result.Outcome)
+	if err != nil {
+		return err
+	}
+	result.XP = award
 
 	if err := s.encounters.SaveEncounterState(ctx, campaignID, encounter); err != nil {
 		return err
@@ -360,14 +680,22 @@ func (s *Service) threatenConcentration(
 	if err != nil {
 		return err
 	}
-	result.Concentration = &check
-
-	if check.Broken {
-		for _, combatantID := range check.Targets {
-			if victim := find(encounter, combatantID); victim != nil && check.Condition != "" {
-				s.engine.RemoveCondition(victim, check.Condition)
-			}
+	// Only a check that did something is worth reporting: a caster who was not
+	// concentrating, or took no damage, rolled nothing.
+	if check.Check != nil || check.Broken {
+		result.ConcentrationChecks = append(result.ConcentrationChecks, check)
+		if result.Concentration == nil {
+			first := check
+			result.Concentration = &first
 		}
+	}
+
+	// Ending the spell ends what it imposed -- on everyone, and only what it
+	// imposed: a creature webbed by this caster and entangled by another stays
+	// restrained.
+	if check.Broken {
+		held := models.Concentration{Spell: check.Spell, Condition: check.Condition, Targets: check.Targets}
+		result.EffectsEnded = append(result.EffectsEnded, encounter.LiftSpell(target.CombatantID, held)...)
 	}
 	return s.characters.UpdateSpellSlots(ctx, target.SourceID, character.Spells)
 }
@@ -387,6 +715,11 @@ func (s *Service) refresh(ctx context.Context, campaignID string, encounter *mod
 			}
 			if monster != nil {
 				c.SyncHitPoints(monster.HitPoints)
+				// Encounters saved before creature types were recorded learn
+				// them here, so Hold Person refuses a wolf in those too.
+				if c.CreatureType == "" {
+					c.CreatureType = monster.Type
+				}
 			}
 		case models.SourceCharacter:
 			character, err := s.characters.GetCharacterByCharacterID(ctx, c.SourceID)
@@ -395,6 +728,9 @@ func (s *Service) refresh(ctx context.Context, campaignID string, encounter *mod
 			}
 			if character != nil {
 				c.SyncHitPoints(character.CombatStats.HitPoints)
+				if c.CreatureType == "" {
+					c.CreatureType = models.CreatureHumanoid
+				}
 			}
 		}
 	}
@@ -405,7 +741,9 @@ func (s *Service) refresh(ctx context.Context, campaignID string, encounter *mod
 func (s *Service) persistTarget(ctx context.Context, campaignID string, target *models.Combatant) error {
 	switch target.SourceType {
 	case models.SourceCharacter:
-		return s.characters.UpdateHitPoints(ctx, campaignID, target.SourceID, target.HitPoints)
+		// Death saves travel with the hit points: failures rolled in a fight
+		// used to stay in the encounter and never reach the sheet.
+		return s.characters.UpdateVitals(ctx, campaignID, target.SourceID, target.HitPoints, target.DeathSaves)
 	case models.SourceMonster:
 		return s.monsters.UpdateHitPoints(ctx, campaignID, target.SourceID, target.HitPoints)
 	default:
@@ -418,8 +756,23 @@ func (s *Service) persistTarget(ctx context.Context, campaignID string, target *
 // logTurn appends the turn to the campaign's memory.
 func (s *Service) logTurn(ctx context.Context, encounter *models.CombatEncounter, result *Result) error {
 	summary := result.SkipReason
-	if result.Attack != nil {
-		summary = result.Attack.Summary()
+	switch {
+	case len(result.Attacks) > 0:
+		parts := make([]string, 0, len(result.Attacks))
+		for _, a := range result.Attacks {
+			parts = append(parts, a.Summary())
+		}
+		summary = strings.Join(parts, "; then ")
+	case result.Fled, result.Fleeing:
+		summary = result.Narration
+	case result.Escape != nil:
+		summary = result.Escape.Summary()
+	}
+	if result.StoodUp {
+		summary = fmt.Sprintf("%s gets up; %s", result.Actor, summary)
+	}
+	if result.EndOfTurn != nil {
+		summary = strings.TrimPrefix(summary+"; "+result.EndOfTurn.Summary(), "; ")
 	}
 
 	event := &models.StoryEvent{
@@ -446,7 +799,7 @@ func (s *Service) logTurn(ctx context.Context, encounter *models.CombatEncounter
 func sides(encounter *models.CombatEncounter, actor *models.Combatant) (allies, enemies []models.Combatant) {
 	for i := range encounter.Combatants {
 		c := &encounter.Combatants[i]
-		if c.CombatantID == actor.CombatantID || c.IsDown() {
+		if c.CombatantID == actor.CombatantID || c.IsOut() {
 			continue
 		}
 		if c.Side() == actor.Side() {
@@ -456,6 +809,93 @@ func sides(encounter *models.CombatEncounter, actor *models.Combatant) (allies, 
 		}
 	}
 	return allies, enemies
+}
+
+// attackSequence expands the chosen action into the attacks it makes.
+//
+// A multiattack becomes each named part, as many times as it says; any part the
+// engine cannot roll -- a Frightful Presence, say -- is left out rather than
+// failing the whole turn.
+func attackSequence(monster *models.Monster, chosen models.MonsterAction) []models.MonsterAction {
+	if !chosen.IsMultiattack() {
+		if chosen.AttackBonus == nil {
+			return nil
+		}
+		return []models.MonsterAction{chosen}
+	}
+
+	var sequence []models.MonsterAction
+	for _, part := range chosen.Multiattack {
+		action, ok := monster.Action(part.ActionName)
+		if !ok || action.AttackBonus == nil {
+			continue
+		}
+		for i := 0; i < part.Count; i++ {
+			sequence = append(sequence, action)
+		}
+	}
+	return sequence
+}
+
+// nextTarget is the first enemy of the actor still in the fight.
+func nextTarget(encounter *models.CombatEncounter, actor *models.Combatant) *models.Combatant {
+	for i := range encounter.Combatants {
+		c := &encounter.Combatants[i]
+		if c.Side() != actor.Side() && !c.IsOut() {
+			return c
+		}
+	}
+	return nil
+}
+
+// combinedFacts describes a whole turn's attacks for one narration.
+//
+// One narration per turn rather than one per attack: a multiattack is a single
+// flurry to describe, and paying for a provider call per claw would double the
+// cost of every owlbear.
+func combinedFacts(attacks []rules.AttackResult, label string) map[string]string {
+	last := attacks[len(attacks)-1]
+	facts := last.Facts()
+	if len(attacks) == 1 {
+		return facts
+	}
+
+	hits, dealt, critical := 0, 0, false
+	var weapons, summaries, targets []string
+	seen := map[string]bool{}
+	for _, a := range attacks {
+		if a.Hit() {
+			hits++
+		}
+		if a.Outcome == models.AttackCritical {
+			critical = true
+		}
+		if a.Damage != nil {
+			dealt += a.Damage.Dealt
+		}
+		weapons = append(weapons, a.Weapon)
+		summaries = append(summaries, a.Summary())
+		if !seen[a.Target] {
+			seen[a.Target] = true
+			targets = append(targets, a.Target)
+		}
+	}
+
+	facts["weapon"] = fmt.Sprintf("%s (%s)", label, strings.Join(weapons, ", "))
+	facts["target"] = strings.Join(targets, " and ")
+	facts["outcome"] = fmt.Sprintf("%d of %d attacks hit", hits, len(attacks))
+	facts["hit"] = yesNo(hits > 0)
+	facts["critical"] = yesNo(critical)
+	facts["damage_total"] = strconv.Itoa(dealt)
+	facts["fact_summary"] = strings.Join(summaries, "; then ")
+	return facts
+}
+
+func yesNo(b bool) string {
+	if b {
+		return "yes"
+	}
+	return "no"
 }
 
 // find returns the encounter's own copy of a combatant, so damage lands on the

@@ -138,6 +138,10 @@ func main() {
 	campaignMemory.Story = storyRepo
 	turnService.NPCs = npcRepo
 	turnService.Places = locationRepo
+
+	// The fight a player's turn happens inside: whose turn it is, what they
+	// have left to spend, and the combatant a spell's condition lands on.
+	turnService.Encounters = encounterRepo
 	campaignMemory.Budget = memory.Budget{
 		MaxTokens: cfg.Memory.MaxTokens,
 		MinRecent: cfg.Memory.MinRecent,
@@ -159,7 +163,7 @@ func main() {
 	combatHandler := handlers.NewCombatHandler(
 		encounterRepo, characterRepo, monsterRepo, sessionRepo, campaignRepo, roller, encounterTurns)
 	diceHandler := handlers.NewDiceHandler(roller)
-	npcHandler := handlers.NewNPCHandler(npcRepo, campaignRepo)
+	npcHandler := handlers.NewNPCHandler(npcRepo, campaignRepo, aiService)
 	storyReview := story.NewService(storyRepo, eventRepo, aiService)
 	storyHandler := handlers.NewStoryHandler(storyRepo, campaignRepo, storyReview)
 	locationHandler := handlers.NewLocationHandler(locationRepo, campaignRepo)

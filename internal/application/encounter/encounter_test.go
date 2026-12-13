@@ -41,6 +41,8 @@ func (f *fakeMonsters) UpdateHitPoints(_ context.Context, _, _ string, _ models.
 type fakeCharacters struct {
 	characters  map[string]*models.Character
 	hpWrites    []models.HitPoints
+	saveWrites  []models.DeathSaves
+	xpWrites    map[string]int
 	spellWrites []models.Spells
 }
 
@@ -53,7 +55,20 @@ func (f *fakeCharacters) GetCharacterByCharacterID(_ context.Context, id string)
 	return f.characters[id], nil
 }
 
-func (f *fakeCharacters) UpdateHitPoints(_ context.Context, _, _ string, hp models.HitPoints) error {
+func (f *fakeCharacters) UpdateExperience(_ context.Context, characterID string, xp int) error {
+	if f.xpWrites == nil {
+		f.xpWrites = map[string]int{}
+	}
+	f.xpWrites[characterID] = xp
+	return nil
+}
+
+func (f *fakeCharacters) UpdateVitals(_ context.Context, _, _ string, hp models.HitPoints, saves models.DeathSaves) error {
+	f.saveWrites = append(f.saveWrites, saves)
+	return f.updateHitPoints(hp)
+}
+
+func (f *fakeCharacters) updateHitPoints(hp models.HitPoints) error {
 	f.hpWrites = append(f.hpWrites, hp)
 	return nil
 }
@@ -468,5 +483,237 @@ func TestAMissDoesNotThreatenConcentration(t *testing.T) {
 	}
 	if !holder.IsConcentrating() {
 		t.Error("a miss dropped the spell")
+	}
+}
+
+// --- multiattack, retreat, surprise -----------------------------------------
+
+func owlbear() *models.Monster {
+	beak, claws := 7, 7
+	return &models.Monster{
+		MonsterID: "m2", CampaignID: "camp1", Name: "Owlbear",
+		Size: models.SizeLarge, Type: "monstrosity", ArmorClass: 13,
+		HitPoints: models.HitPoints{Current: 59, Maximum: 59}, HitDice: "7d10+21",
+		Speeds: models.Speeds{Walk: 40},
+		AbilityScores: models.AbilityScores{
+			Strength: 20, Dexterity: 12, Constitution: 17, Intelligence: 3, Wisdom: 12, Charisma: 7,
+		},
+		ChallengeRating: 3,
+		Actions: []models.MonsterAction{
+			{Name: "Multiattack", Multiattack: []models.MultiattackPart{
+				{ActionName: "Beak", Count: 1}, {ActionName: "Claws", Count: 1}}},
+			{Name: "Beak", AttackBonus: &beak, DamageDice: "1d10+5", DamageType: models.DamagePiercing},
+			{Name: "Claws", AttackBonus: &claws, DamageDice: "2d8+5", DamageType: models.DamageSlashing},
+		},
+	}
+}
+
+// owlbearHarness is a fight between an owlbear and two party members.
+func owlbearHarness(t *testing.T, replies ...string) *harness {
+	t.Helper()
+	h := newHarness(t, replies...)
+
+	bear := owlbear().ToCombatant("m2")
+	bear.Initiative = 20
+	first := fighter().ToCombatant("c1")
+	first.Initiative = 10
+
+	second := fighter()
+	second.CharacterID, second.Name = "c2", "Wren"
+	secondCombatant := second.ToCombatant("c2")
+	secondCombatant.Initiative = 5
+
+	h.encounters.encounter.Combatants = []models.Combatant{bear, first, secondCombatant}
+	h.service.monsters = &fakeMonsters{monsters: map[string]*models.Monster{"m2": owlbear()}}
+	h.characters.characters["c2"] = second
+	return h
+}
+
+// The bug this closes: tactics skipped multiattack entirely, so every monster
+// that should attack twice attacked once and fought at half strength.
+func TestMultiattackMakesEveryAttack(t *testing.T) {
+	h := owlbearHarness(t,
+		`{"action":"Multiattack","target":"Thistle","rationale":"maul the nearest"}`,
+		"Beak and claws, one after the other.")
+
+	result, err := h.service.ResolveTurn(context.Background(), "camp1", "e1")
+	if err != nil {
+		t.Fatalf("ResolveTurn: %v", err)
+	}
+	if !result.Multiattack {
+		t.Error("the turn was not reported as a multiattack")
+	}
+	if len(result.Attacks) != 2 {
+		t.Fatalf("made %d attacks, want beak and claws", len(result.Attacks))
+	}
+	if result.Attacks[0].Weapon != "Beak" || result.Attacks[1].Weapon != "Claws" {
+		t.Errorf("attacks = %s then %s", result.Attacks[0].Weapon, result.Attacks[1].Weapon)
+	}
+	// One tactics call and one narration, however many attacks.
+	if len(h.stub.Requests) != 2 {
+		t.Errorf("the provider was called %d times, want 2", len(h.stub.Requests))
+	}
+}
+
+// Attacks in a multiattack may be split; one that has dropped its target moves
+// on rather than swinging at a body.
+func TestMultiattackMovesOnWhenTheTargetDrops(t *testing.T) {
+	h := owlbearHarness(t,
+		`{"action":"Multiattack","target":"Thistle","rationale":"finish him"}`,
+		"The beak drops one; the claws find the other.")
+	h.characters.characters["c1"].CombatStats.HitPoints.Current = 1
+	// A natural 20 to hit, maximum beak damage, then another natural 20.
+	h.service.engine = rules.NewEngine(dice.NewScripted(20, 10, 10, 20, 8, 8, 8, 8))
+
+	result, err := h.service.ResolveTurn(context.Background(), "camp1", "e1")
+	if err != nil {
+		t.Fatalf("ResolveTurn: %v", err)
+	}
+	if len(result.Attacks) != 2 {
+		t.Fatalf("made %d attacks", len(result.Attacks))
+	}
+	if result.Attacks[0].Target != "Thistle" {
+		t.Errorf("the beak hit %q, want Thistle", result.Attacks[0].Target)
+	}
+	if result.Attacks[1].Target != "Wren" {
+		t.Errorf("the claws went to %q after Thistle dropped, want Wren", result.Attacks[1].Target)
+	}
+}
+
+// Every hit is its own instance of damage and its own concentration save.
+func TestEachHitThreatensConcentrationSeparately(t *testing.T) {
+	h := owlbearHarness(t,
+		`{"action":"Multiattack","target":"Thistle","rationale":"maul"}`,
+		"Two blows land.")
+	holder := h.characters.characters["c1"]
+	holder.CombatStats.HitPoints = models.HitPoints{Current: 200, Maximum: 200}
+	holder.BeginConcentration(models.Concentration{Spell: "Bless"})
+	h.encounters.encounter.Combatants[1].HitPoints = holder.CombatStats.HitPoints
+
+	// Beak: 20 to hit, 1 damage die, then a 20 on the save -- holds.
+	// Claws: 20 to hit, 1, 1, 1, 1 damage, then a 1 on the save -- breaks.
+	h.service.engine = rules.NewEngine(dice.NewScripted(20, 1, 1, 20, 20, 1, 1, 1, 1, 1))
+
+	result, err := h.service.ResolveTurn(context.Background(), "camp1", "e1")
+	if err != nil {
+		t.Fatalf("ResolveTurn: %v", err)
+	}
+	if len(result.ConcentrationChecks) != 2 {
+		t.Fatalf("rolled %d concentration saves, want one per hit", len(result.ConcentrationChecks))
+	}
+	if result.ConcentrationChecks[0].Broken {
+		t.Error("the first save, a natural 20, broke concentration")
+	}
+	if !result.ConcentrationChecks[1].Broken {
+		t.Error("the second save, a natural 1, held concentration")
+	}
+	if holder.IsConcentrating() {
+		t.Error("the character is still concentrating")
+	}
+}
+
+// A monster that wants out takes the Disengage action and leaves -- and the
+// fight it leaves can end because of it.
+func TestARetreatingMonsterDisengagesAndFlees(t *testing.T) {
+	h := newHarness(t, `{"action":"Scimitar","target":"Thistle","rationale":"too hurt","retreat":true}`)
+
+	result, err := h.service.ResolveTurn(context.Background(), "camp1", "e1")
+	if err != nil {
+		t.Fatalf("ResolveTurn: %v", err)
+	}
+	if !result.Fled {
+		t.Fatal("the retreat was ignored")
+	}
+	if result.Attack != nil {
+		t.Error("a fleeing goblin also attacked")
+	}
+	goblin := h.encounters.encounter.Combatants[0]
+	if goblin.Status != models.CombatantFled {
+		t.Errorf("status = %q, want fled", goblin.Status)
+	}
+	// The only enemy is gone, so the party has won.
+	if result.Outcome != "victory" {
+		t.Errorf("outcome = %q, want victory with the last enemy fled", result.Outcome)
+	}
+	// Only the tactics call: a retreat is described by the engine, not paid for.
+	if len(h.stub.Requests) != 1 {
+		t.Errorf("the provider was called %d times, want only for tactics", len(h.stub.Requests))
+	}
+}
+
+// A surprised monster loses its first turn, and the tactics model is not asked.
+func TestASurprisedMonsterLosesItsFirstTurn(t *testing.T) {
+	h := newHarness(t, "unused")
+	h.encounters.encounter.Combatants[0].Surprised = true
+
+	result, err := h.service.ResolveTurn(context.Background(), "camp1", "e1")
+	if err != nil {
+		t.Fatalf("ResolveTurn: %v", err)
+	}
+	if !result.Skipped || !strings.Contains(result.SkipReason, "surprised") {
+		t.Errorf("result = %+v, want a turn skipped for surprise", result)
+	}
+	if len(h.stub.Requests) != 0 {
+		t.Error("the provider was consulted for a surprised creature")
+	}
+	if h.encounters.encounter.Combatants[0].Surprised {
+		t.Error("surprise survived the turn it was spent on")
+	}
+}
+
+// --- reactions ----------------------------------------------------------------
+
+// A player's reaction is theirs to take, so it is declared rather than
+// automatic: the UI says "the goblin ran past you" and the player swings.
+func TestAPlayerTakesADeclaredOpportunityAttack(t *testing.T) {
+	h := newHarness(t, "Thistle's blade catches the goblin as it bolts.")
+	// It is the goblin's turn; the reaction happens during it.
+	h.encounters.encounter.CombatState.Turn = 0
+	sword := models.InventoryItem{ItemID: "ls", Key: "longsword", Name: "Longsword", Kind: models.ItemWeapon, Quantity: 1,
+		Weapon: &models.WeaponProperties{Category: models.WeaponMartial, DamageDice: "1d8", DamageType: models.DamageSlashing}}
+	h.characters.characters["c1"].Inventory = []models.InventoryItem{sword}
+	h.characters.characters["c1"].Equipment.Weapons = []models.InventoryItem{sword}
+	h.encounters.encounter.Combatants[1].StartTurn()
+
+	// Combatant ids, as a UI reads them off the encounter document.
+	result, err := h.service.OpportunityAttack(context.Background(), "camp1", "e1", "cb-hero", "cb-goblin", "")
+	if err != nil {
+		t.Fatalf("OpportunityAttack: %v", err)
+	}
+	if result.Attack == nil {
+		t.Fatal("no attack was made")
+	}
+	if !h.encounters.encounter.Combatants[1].ReactionUsed {
+		t.Error("the reaction was not spent")
+	}
+	// A reaction does not end or advance anyone's turn.
+	if h.encounters.encounter.CombatState.Turn != 0 {
+		t.Errorf("the turn advanced to %d on a reaction", h.encounters.encounter.CombatState.Turn)
+	}
+
+	if _, err := h.service.OpportunityAttack(context.Background(), "camp1", "e1", "cb-hero", "cb-goblin", ""); err == nil {
+		t.Error("a second reaction in the same round was allowed")
+	}
+}
+
+// Monsters use the same route when the DM declares a provocation.
+func TestAMonsterTakesADeclaredOpportunityAttack(t *testing.T) {
+	h := newHarness(t, "The goblin slashes as Thistle passes.")
+	h.encounters.encounter.Combatants[0].StartTurn()
+
+	result, err := h.service.OpportunityAttack(context.Background(), "camp1", "e1", "cb-goblin", "cb-hero", "")
+	if err != nil {
+		t.Fatalf("OpportunityAttack: %v", err)
+	}
+	if result.Attack == nil || result.Attack.Weapon != "Scimitar" {
+		t.Errorf("attack = %+v, want the goblin's scimitar", result.Attack)
+	}
+}
+
+// An opportunity attack is against an enemy. Swinging at an ally is not one.
+func TestAnOpportunityAttackMustBeAgainstAnEnemy(t *testing.T) {
+	h := owlbearHarness(t, "unused")
+	if _, err := h.service.OpportunityAttack(context.Background(), "camp1", "e1", "c1", "c2", ""); err == nil {
+		t.Error("an opportunity attack against an ally was allowed")
 	}
 }

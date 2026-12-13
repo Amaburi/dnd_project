@@ -60,6 +60,8 @@ func TestRoutesRegisterWithoutConflict(t *testing.T) {
 		"GET /api/v1/campaigns/:id/characters/:char_id",
 		"PUT /api/v1/campaigns/:id/characters/:char_id",
 		"DELETE /api/v1/campaigns/:id/characters/:char_id",
+		"POST /api/v1/campaigns/:id/characters/:char_id/rest",
+		"POST /api/v1/campaigns/:id/characters/:char_id/level-up",
 
 		"POST /api/v1/campaigns/:id/monsters",
 		"GET /api/v1/campaigns/:id/monsters",

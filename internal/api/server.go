@@ -144,6 +144,7 @@ func (s *Server) setupRoutes() {
 		// Resting is what makes spell slots and hit points a renewable
 		// resource rather than a countdown to the end of the campaign.
 		v1.POST("/campaigns/:id/characters/:char_id/rest", s.characterHandler.Rest)
+		v1.POST("/campaigns/:id/characters/:char_id/level-up", s.characterHandler.LevelUp)
 
 		// Monster statblock routes
 		v1.POST("/campaigns/:id/monsters", s.monsterHandler.CreateMonster)
@@ -186,6 +187,10 @@ func (s *Server) setupRoutes() {
 		// The half of combat that was missing: actually playing a monster's
 		// turn, rather than only tracking whose turn it is.
 		v1.POST("/campaigns/:id/encounters/:encounter_id/resolve-turn", s.combatHandler.ResolveTurn)
+
+		// A declared reaction. Players take theirs here; so does a monster when
+		// the DM rules that something ran past it.
+		v1.POST("/campaigns/:id/encounters/:encounter_id/opportunity-attack", s.combatHandler.OpportunityAttack)
 		v1.POST("/campaigns/:id/encounters/:encounter_id/end", s.combatHandler.EndEncounter)
 
 		// NPCs. The people the party meets, and who remember them.
@@ -194,6 +199,9 @@ func (s *Server) setupRoutes() {
 		v1.GET("/campaigns/:id/npcs/:npc_id", s.npcHandler.GetNPC)
 		v1.PUT("/campaigns/:id/npcs/:npc_id", s.npcHandler.UpdateNPC)
 		v1.DELETE("/campaigns/:id/npcs/:npc_id", s.npcHandler.DeleteNPC)
+
+		// Fill in who someone is, without touching what they have earned.
+		v1.POST("/campaigns/:id/npcs/:npc_id/describe", s.npcHandler.Describe)
 
 		// Plot threads and consequences: the DM's outstanding work, which is
 		// what it otherwise forgets between sessions.

@@ -23,6 +23,58 @@ import (
 type fakeCharacters struct {
 	character *models.Character
 	saved     []models.Spells
+
+	// party is everyone else in the campaign, for spells aimed at an ally.
+	party           []*models.Character
+	hpWrites        map[string]models.HitPoints
+	saveWrites      map[string]models.DeathSaves
+	inventoryWrites [][]models.InventoryItem
+	features        [][]models.Feature
+}
+
+func (f *fakeCharacters) UpdateFeatures(_ context.Context, _ string, features []models.Feature) error {
+	f.features = append(f.features, append([]models.Feature(nil), features...))
+	return nil
+}
+
+func (f *fakeCharacters) GetCharactersByCampaign(context.Context, string) ([]*models.Character, error) {
+	return append([]*models.Character{f.character}, f.party...), nil
+}
+
+func (f *fakeCharacters) UpdateInventory(_ context.Context, _ string, inventory []models.InventoryItem) error {
+	f.inventoryWrites = append(f.inventoryWrites, append([]models.InventoryItem(nil), inventory...))
+	return nil
+}
+
+func (f *fakeCharacters) UpdateVitals(_ context.Context, _, characterID string, hp models.HitPoints, saves models.DeathSaves) error {
+	if f.saveWrites == nil {
+		f.saveWrites = map[string]models.DeathSaves{}
+	}
+	f.saveWrites[characterID] = saves
+	return f.updateHitPoints(characterID, hp)
+}
+
+func (f *fakeCharacters) updateHitPoints(characterID string, hp models.HitPoints) error {
+	if f.hpWrites == nil {
+		f.hpWrites = map[string]models.HitPoints{}
+	}
+	f.hpWrites[characterID] = hp
+	return nil
+}
+
+type fakeFights struct {
+	encounter *models.CombatEncounter
+	saves     int
+}
+
+func (f *fakeFights) GetActiveEncounter(context.Context, string) (*models.CombatEncounter, error) {
+	return f.encounter, nil
+}
+
+func (f *fakeFights) SaveEncounterState(_ context.Context, _ string, e *models.CombatEncounter) error {
+	f.saves++
+	f.encounter = e
+	return nil
 }
 
 func (f *fakeCharacters) GetCharacterByCharacterID(context.Context, string) (*models.Character, error) {
@@ -172,6 +224,7 @@ type harness struct {
 	characters *fakeCharacters
 	npcs       *fakeNPCs
 	places     *fakePlaces
+	fights     *fakeFights
 	events     *fakeEvents
 	stub       *ai.StubClient
 }
@@ -1490,5 +1543,379 @@ func TestInteractingWithoutALocationFallsBackToNarration(t *testing.T) {
 	}
 	if result.Narration == "" {
 		t.Error("no narration was produced")
+	}
+}
+
+// --- the action economy in a fight -------------------------------------------
+
+// inFight puts the harness's character and its goblin into an encounter that
+// has started, with the character's turn up first.
+func inFight(h *harness) *harness {
+	actor := h.characters.character.ToCombatant(h.characters.character.CharacterID)
+	actor.Initiative = 20
+	actor.StartTurn()
+
+	monster := h.monsters.monsters[0]
+	foe := monster.ToCombatant(monster.MonsterID)
+	foe.Initiative = 10
+	foe.StartTurn()
+
+	h.fights = &fakeFights{encounter: &models.CombatEncounter{
+		EncounterID: "e1", CampaignID: "camp1", SessionID: "s1",
+		Combatants:  []models.Combatant{actor, foe},
+		CombatState: models.CombatState{Phase: models.PhaseActive, Round: 1, Turn: 0},
+	}}
+	h.service.Encounters = h.fights
+	return h
+}
+
+func (h *harness) combatant(id string) *models.Combatant {
+	for i := range h.fights.encounter.Combatants {
+		if h.fights.encounter.Combatants[i].CombatantID == id {
+			return &h.fights.encounter.Combatants[i]
+		}
+	}
+	return nil
+}
+
+const stabGoblin = `{"action":"attack","target":"Goblin","weapon":"Rapier","confidence":"high"}`
+
+// Acting out of turn is refused. Before, the encounter tracked whose turn it
+// was and the action endpoint never asked.
+func TestAnAttackOutOfTurnIsRefused(t *testing.T) {
+	h := inFight(newHarness(t, stabGoblin, "unused"))
+	h.fights.encounter.CombatState.Turn = 1 // the goblin's
+
+	result, err := h.service.TakeAction(context.Background(), request("I stab the goblin"))
+	if err != nil {
+		t.Fatalf("TakeAction: %v", err)
+	}
+	if !result.NeedsClarification || !strings.Contains(result.Clarification, "Goblin") {
+		t.Errorf("result = %+v, want a refusal naming whose turn it is", result.Clarification)
+	}
+	if len(h.events.appended) != 0 {
+		t.Error("an out-of-turn attack was logged")
+	}
+}
+
+// The bug this closes: ActionUsed was written and never read.
+func TestASecondAttackWithoutExtraAttackIsRefused(t *testing.T) {
+	h := inFight(newHarness(t, stabGoblin, "The rapier bites.", stabGoblin))
+
+	if result, err := h.service.TakeAction(context.Background(), request("I stab the goblin")); err != nil || result.NeedsClarification {
+		t.Fatalf("the first attack failed: %v %+v", err, result)
+	}
+	result, err := h.service.TakeAction(context.Background(), request("I stab it again"))
+	if err != nil {
+		t.Fatalf("TakeAction: %v", err)
+	}
+	if !result.NeedsClarification {
+		t.Fatal("a rogue with no Extra Attack attacked twice in one turn")
+	}
+	if !strings.Contains(result.Clarification, "action") {
+		t.Errorf("the refusal does not explain itself: %q", result.Clarification)
+	}
+	if h.fights.saves == 0 {
+		t.Error("the spent action was never saved to the encounter")
+	}
+}
+
+// Extra Attack: a fighter 5 attacks twice with one action.
+func TestExtraAttackAllowsASecondAttack(t *testing.T) {
+	h := newHarness(t, stabGoblin, "One.", stabGoblin, "Two.", stabGoblin)
+	h.characters.character.BasicInfo.Classes = []models.ClassLevel{{Class: models.ClassFighter, Subclass: "champion", Level: 5}}
+	inFight(h)
+	ctx := context.Background()
+
+	for i := 1; i <= 2; i++ {
+		result, err := h.service.TakeAction(ctx, request("I stab the goblin"))
+		if err != nil || result.NeedsClarification {
+			t.Fatalf("attack %d was refused: %v %q", i, err, result.Clarification)
+		}
+	}
+	result, err := h.service.TakeAction(ctx, request("and again"))
+	if err != nil {
+		t.Fatalf("TakeAction: %v", err)
+	}
+	if !result.NeedsClarification {
+		t.Error("a fighter 5 attacked three times in one turn")
+	}
+}
+
+// The persisted-condition bug: a condition a player's spell imposed landed on a
+// throwaway copy of the monster, and the goblin acted normally next turn.
+func TestASpellsConditionReachesTheEncounter(t *testing.T) {
+	h := castingHarness(t,
+		`{"action":"cast_spell","spell":"Hold Person","target":"Goblin","slot_level":2,"confidence":"high"}`,
+		"The goblin locks rigid.")
+	h.characters.character.Spells.Known = append(h.characters.character.Spells.Known,
+		models.Spell{Name: "Hold Person", Level: 2})
+	inFight(h)
+	h.service.engine = rules.NewEngine(dice.NewScripted(1)) // the goblin fails
+
+	result, err := h.service.TakeAction(context.Background(), request("I cast hold person on the goblin"))
+	if err != nil || result.NeedsClarification {
+		t.Fatalf("the cast failed: %v %q", err, result.Clarification)
+	}
+
+	goblin := h.combatant(h.monsters.monsters[0].MonsterID)
+	if goblin == nil || !goblin.HasCondition(models.ConditionParalyzed) {
+		t.Fatalf("the goblin in the encounter is not paralysed: %+v", goblin)
+	}
+	if h.fights.saves == 0 {
+		t.Error("the encounter was never saved")
+	}
+	// Casting costs the action.
+	if !h.combatant("ch1").ActionUsed {
+		t.Error("casting Hold Person did not spend the action")
+	}
+}
+
+// PHB: after a bonus action spell, the only other spell that turn is a
+// one-action cantrip.
+func TestTheBonusActionSpellRuleIsEnforced(t *testing.T) {
+	h := castingHarness(t,
+		`{"action":"cast_spell","spell":"Misty Step","confidence":"high"}`,
+		"You step through silver mist.",
+		`{"action":"cast_spell","spell":"Magic Missile","target":"Goblin","slot_level":1,"confidence":"high"}`)
+	h.characters.character.Spells.Known = append(h.characters.character.Spells.Known,
+		models.Spell{Name: "Misty Step", Level: 2})
+	inFight(h)
+	ctx := context.Background()
+
+	if result, err := h.service.TakeAction(ctx, request("I misty step")); err != nil || result.NeedsClarification {
+		t.Fatalf("Misty Step failed: %v %q", err, result.Clarification)
+	}
+	result, err := h.service.TakeAction(ctx, request("I cast magic missile"))
+	if err != nil {
+		t.Fatalf("TakeAction: %v", err)
+	}
+	if !result.NeedsClarification || !strings.Contains(result.Clarification, "Misty Step") {
+		t.Errorf("Magic Missile after Misty Step was not refused: %q", result.Clarification)
+	}
+}
+
+// Leaving a monster's reach provokes, and the monster -- the DM's to play --
+// always takes it if it can.
+func TestLeavingReachProvokesAnOpportunityAttack(t *testing.T) {
+	h := inFight(newHarness(t,
+		`{"action":"move","leaving":["Goblin"],"confidence":"high"}`,
+		"You break away; steel flashes after you."))
+
+	result, err := h.service.TakeAction(context.Background(), request("I back away from the goblin"))
+	if err != nil || result.NeedsClarification {
+		t.Fatalf("the move failed: %v %q", err, result.Clarification)
+	}
+	if len(result.OpportunityAttacks) != 1 {
+		t.Fatalf("%d opportunity attacks, want the goblin's", len(result.OpportunityAttacks))
+	}
+	if !h.combatant(h.monsters.monsters[0].MonsterID).ReactionUsed {
+		t.Error("the goblin's reaction was not spent")
+	}
+}
+
+// Disengage exists to stop exactly that. A rogue's Cunning Action makes it a
+// bonus action, which keeps the action free.
+func TestDisengageStopsOpportunityAttacksAndCunningActionMakesItABonus(t *testing.T) {
+	h := inFight(newHarness(t,
+		`{"action":"combat_action","combat_action":"disengage","confidence":"high"}`,
+		"You slip out of the goblin's reach.",
+		`{"action":"move","leaving":["Goblin"],"confidence":"high"}`,
+		"Nothing follows you."))
+	ctx := context.Background()
+
+	if result, err := h.service.TakeAction(ctx, request("I disengage")); err != nil || result.NeedsClarification {
+		t.Fatalf("disengaging failed: %v %q", err, result.Clarification)
+	}
+	actor := h.combatant("ch1")
+	if !actor.BonusActionUsed || actor.ActionUsed {
+		t.Errorf("a 5th level rogue disengaged with action=%v bonus=%v; Cunning Action is a bonus action",
+			actor.ActionUsed, actor.BonusActionUsed)
+	}
+
+	result, err := h.service.TakeAction(ctx, request("I back away from the goblin"))
+	if err != nil || result.NeedsClarification {
+		t.Fatalf("the move failed: %v %q", err, result.Clarification)
+	}
+	if len(result.OpportunityAttacks) != 0 {
+		t.Errorf("a disengaged character provoked %d opportunity attacks", len(result.OpportunityAttacks))
+	}
+}
+
+// A grapple replaces an attack and leaves the goblin grappled in the encounter.
+func TestAGrappleReplacesAnAttack(t *testing.T) {
+	h := inFight(newHarness(t,
+		`{"action":"attack","target":"Goblin","maneuver":"grapple","confidence":"high"}`,
+		"You get a fistful of goblin."))
+	h.service.engine = rules.NewEngine(dice.NewScripted(20, 1))
+
+	result, err := h.service.TakeAction(context.Background(), request("I grab the goblin"))
+	if err != nil || result.NeedsClarification {
+		t.Fatalf("the grapple failed: %v %q", err, result.Clarification)
+	}
+	if result.Contest == nil || !result.Contest.Succeeded {
+		t.Fatalf("contest = %+v, want a won grapple", result.Contest)
+	}
+	if !h.combatant(h.monsters.monsters[0].MonsterID).HasCondition(models.ConditionGrappled) {
+		t.Error("the goblin in the encounter is not grappled")
+	}
+	if !h.combatant("ch1").ActionUsed {
+		t.Error("the grapple did not spend the attack")
+	}
+}
+
+// Two-weapon fighting: nothing off-hand until the Attack action is taken with a
+// light weapon, and then it costs the bonus action.
+func TestTheOffHandAttackFollowsTheAttackAction(t *testing.T) {
+	h := newHarness(t,
+		`{"action":"attack","target":"Goblin","weapon":"Dagger","maneuver":"off_hand","confidence":"high"}`,
+		`{"action":"attack","target":"Goblin","weapon":"Dagger","confidence":"high"}`,
+		"One dagger.",
+		`{"action":"attack","target":"Goblin","weapon":"Dagger","maneuver":"off_hand","confidence":"high"}`,
+		"And the other.")
+	daggers := models.InventoryItem{
+		ItemID: "dg", Key: "dagger", Name: "Dagger", Kind: models.ItemWeapon, Quantity: 2,
+		Weapon: &models.WeaponProperties{Category: models.WeaponSimple, DamageDice: "1d4",
+			DamageType: models.DamagePiercing,
+			Properties: []models.WeaponProperty{models.PropertyFinesse, models.PropertyLight}},
+	}
+	h.characters.character.Inventory = append(h.characters.character.Inventory, daggers)
+	inFight(h)
+	ctx := context.Background()
+
+	early, err := h.service.TakeAction(ctx, request("I stab with my off hand"))
+	if err != nil {
+		t.Fatalf("TakeAction: %v", err)
+	}
+	if !early.NeedsClarification {
+		t.Error("an off-hand attack came before the Attack action")
+	}
+
+	if result, err := h.service.TakeAction(ctx, request("I stab with a dagger")); err != nil || result.NeedsClarification {
+		t.Fatalf("the main attack failed: %v %q", err, result.Clarification)
+	}
+	offHand, err := h.service.TakeAction(ctx, request("and with the other"))
+	if err != nil || offHand.NeedsClarification {
+		t.Fatalf("the off-hand attack failed: %v %q", err, offHand.Clarification)
+	}
+	if !offHand.Attack.OffHand || !h.combatant("ch1").BonusActionUsed {
+		t.Error("the off-hand attack did not spend the bonus action")
+	}
+}
+
+// Talking costs nothing and waits for nobody's turn.
+func TestFreeActionsDoNotWaitForYourTurn(t *testing.T) {
+	h := inFight(newHarness(t, `{"action":"talk","confidence":"high"}`, `"Behind you!"`))
+	h.fights.encounter.CombatState.Turn = 1
+
+	result, err := h.service.TakeAction(context.Background(), request("I shout a warning"))
+	if err != nil {
+		t.Fatalf("TakeAction: %v", err)
+	}
+	if result.NeedsClarification {
+		t.Errorf("shouting was refused out of turn: %q", result.Clarification)
+	}
+}
+
+// A surprised character does nothing on their first turn.
+func TestASurprisedCharacterCannotAct(t *testing.T) {
+	h := inFight(newHarness(t, stabGoblin, "unused"))
+	h.combatant("ch1").Surprised = true
+
+	result, err := h.service.TakeAction(context.Background(), request("I stab the goblin"))
+	if err != nil {
+		t.Fatalf("TakeAction: %v", err)
+	}
+	if !result.NeedsClarification || !strings.Contains(result.Clarification, "surprised") {
+		t.Errorf("result = %q, want a refusal naming surprise", result.Clarification)
+	}
+}
+
+// Outside a fight there is no economy: the game was played this way before, and
+// exploring a room is not a sequence of six-second turns.
+func TestNoEconomyOutsideAFight(t *testing.T) {
+	h := newHarness(t, stabGoblin, "One.", stabGoblin, "Two.")
+	ctx := context.Background()
+	for i := 1; i <= 2; i++ {
+		result, err := h.service.TakeAction(ctx, request("I stab the goblin"))
+		if err != nil || result.NeedsClarification {
+			t.Fatalf("attack %d outside a fight was refused: %v %q", i, err, result.Clarification)
+		}
+	}
+}
+
+// A healer has to be able to heal the party. Spells used to reach only monsters.
+func TestHealingAnAlly(t *testing.T) {
+	h := castingHarness(t,
+		`{"action":"cast_spell","spell":"Cure Wounds","target":"Wren","slot_level":1,"confidence":"high"}`,
+		"Warmth knits Wren's wound closed.")
+	h.characters.character.Spells.Known = append(h.characters.character.Spells.Known,
+		models.Spell{Name: "Cure Wounds", Level: 1})
+	wren := hero()
+	wren.CharacterID, wren.Name = "ch2", "Wren"
+	wren.CombatStats.HitPoints = models.HitPoints{Current: 5, Maximum: 33}
+	h.characters.party = []*models.Character{wren}
+
+	result, err := h.service.TakeAction(context.Background(), request("I heal Wren"))
+	if err != nil || result.NeedsClarification {
+		t.Fatalf("healing an ally failed: %v %q", err, result.Clarification)
+	}
+	if result.Cast == nil || result.Cast.Healing <= 0 {
+		t.Fatalf("cast = %+v, want healing", result.Cast)
+	}
+	written, ok := h.characters.hpWrites["ch2"]
+	if !ok || written.Current <= 5 {
+		t.Errorf("Wren's healing was not persisted: %+v", written)
+	}
+}
+
+// Action Surge: a fighter's extra action. Without it, enforcing the economy
+// would have taken away something every fighter from 2nd level has.
+func TestActionSurgeGivesAFighterASecondAttackAction(t *testing.T) {
+	surge := `{"action":"combat_action","combat_action":"action_surge","confidence":"high"}`
+	h := newHarness(t,
+		stabGoblin, "One.", stabGoblin, "Two.",
+		surge, "Brakka pushes past exhaustion.",
+		stabGoblin, "Three.", stabGoblin, "Four.",
+		stabGoblin,
+		surge)
+	h.characters.character.BasicInfo.Classes = []models.ClassLevel{{Class: models.ClassFighter, Subclass: "champion", Level: 5}}
+	h.monsters.monsters[0].HitPoints = models.HitPoints{Current: 500, Maximum: 500}
+	inFight(h)
+	ctx := context.Background()
+
+	for i := 1; i <= 2; i++ {
+		if result, err := h.service.TakeAction(ctx, request("I stab the goblin")); err != nil || result.NeedsClarification {
+			t.Fatalf("attack %d failed: %v %q", i, err, result.Clarification)
+		}
+	}
+	surged, err := h.service.TakeAction(ctx, request("I action surge"))
+	if err != nil || surged.NeedsClarification {
+		t.Fatalf("Action Surge failed: %v %q", err, surged.Clarification)
+	}
+	for i := 3; i <= 4; i++ {
+		if result, err := h.service.TakeAction(ctx, request("I stab the goblin")); err != nil || result.NeedsClarification {
+			t.Fatalf("surged attack %d failed: %v %q", i, err, result.Clarification)
+		}
+	}
+	fifth, err := h.service.TakeAction(ctx, request("again"))
+	if err != nil {
+		t.Fatalf("TakeAction: %v", err)
+	}
+	if !fifth.NeedsClarification {
+		t.Error("a fifth attack was allowed after one Action Surge")
+	}
+
+	// The use is spent on the sheet, where a short rest can give it back.
+	if len(h.characters.features) == 0 {
+		t.Fatal("the spent Action Surge was never persisted")
+	}
+
+	again, err := h.service.TakeAction(ctx, request("I surge again"))
+	if err != nil {
+		t.Fatalf("TakeAction: %v", err)
+	}
+	if !again.NeedsClarification {
+		t.Error("a second Action Surge was allowed")
 	}
 }
