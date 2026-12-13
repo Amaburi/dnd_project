@@ -121,7 +121,7 @@ func (c *Character) ValidateSheet() error {
 		}
 	}
 
-	if total > 20 {
+	if total > MaxCharacterLevel {
 		problems = append(problems, fmt.Sprintf("total level is %d, want at most 20", total))
 	}
 

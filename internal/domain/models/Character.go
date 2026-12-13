@@ -557,6 +557,22 @@ func (c *Character) SavingThrowRollMode(a Ability) RollMode {
 	return mode
 }
 
+// AbilityCheckRollMode is the character's own advantage or disadvantage on a
+// raw ability check: exhaustion, and the conditions that hamper every check.
+//
+// SkillRollMode already read poison and fear; a plain Strength check did not,
+// so a poisoned character tore free of a web as easily as a healthy one.
+func (c *Character) AbilityCheckRollMode() RollMode {
+	mode := RollNormal
+	if ExhaustionEffectsFor(c.Exhaustion).DisadvantageOnAbilityChecks {
+		mode = mode.Combine(RollDisadvantage)
+	}
+	if anyCondition(c.Conditions, clumsyCheckConditions) {
+		mode = mode.Combine(RollDisadvantage)
+	}
+	return mode
+}
+
 // Size is the creature size from the character's race.
 func (c *Character) Size() CreatureSize {
 	if def, ok := c.BasicInfo.Race.Definition(); ok {
@@ -665,6 +681,7 @@ func (c *Character) ToCombatant(combatantID string) Combatant {
 		SourceType:         SourceCharacter,
 		SourceID:           c.CharacterID,
 		Type:               kind,
+		CreatureType:       CreatureHumanoid,
 		Name:               c.Name,
 		InitiativeModifier: c.InitiativeModifier(),
 		HitPoints:          c.CombatStats.HitPoints,
