@@ -78,6 +78,44 @@ func (c *Combatant) DefenderAttackMode(melee bool) RollMode {
 	if c.HasCondition(ConditionInvisible) {
 		mode = mode.Combine(RollDisadvantage)
 	}
+
+	// Dodge: attacks against you have disadvantage.
+	if c.dodgeCounts() {
+		mode = mode.Combine(RollDisadvantage)
+	}
+	return mode
+}
+
+// dodgeCounts reports whether a Dodge is doing anything: the benefit is lost
+// while incapacitated or at speed 0, because then the creature cannot dodge.
+func (c *Combatant) dodgeCounts() bool {
+	if !c.Dodging {
+		return false
+	}
+	canAct, _ := c.CanAct()
+	moves, _ := c.CanMove()
+	return canAct && moves
+}
+
+// SaveMode is the advantage or disadvantage a combatant's own state gives a
+// saving throw.
+//
+// Exhaustion from the third level hampers every save, restrained hampers
+// Dexterity saves, and a Dodge helps them. The spell path applied only the
+// second, and nothing else rolled a combatant's save at all.
+func (c *Combatant) SaveMode(a Ability) RollMode {
+	mode := RollNormal
+	if ExhaustionEffectsFor(c.Exhaustion).DisadvantageOnAttacksAndSaves {
+		mode = mode.Combine(RollDisadvantage)
+	}
+	if a == AbilityDexterity {
+		if c.HasCondition(ConditionRestrained) {
+			mode = mode.Combine(RollDisadvantage)
+		}
+		if c.dodgeCounts() {
+			mode = mode.Combine(RollAdvantage)
+		}
+	}
 	return mode
 }
 

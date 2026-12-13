@@ -401,13 +401,23 @@ func (r *CharacterRepository) UpdateSpellSlots(ctx context.Context, characterID 
 	return nil
 }
 
-// UpdateHitPoints writes a character's hit points back, keyed by character_id.
+// UpdateVitals writes a character's hit points and death saves back, keyed by
+// character_id.
+//
+// The two travel together because they change together: a character healed
+// above zero is no longer dying, and failures rolled during a fight have to
+// reach the sheet or they are forgotten when the encounter ends.
 //
 // Combatants reference their source by character_id, so a blow landed in an
 // encounter needs this rather than the _id-keyed UpdateCharacterHP. Without it
 // the damage lives only in the encounter and the party heals itself simply by
 // walking away from the fight.
-func (r *CharacterRepository) UpdateHitPoints(ctx context.Context, campaignID, characterID string, hp models.HitPoints) error {
+func (r *CharacterRepository) UpdateVitals(
+	ctx context.Context,
+	campaignID, characterID string,
+	hp models.HitPoints,
+	saves models.DeathSaves,
+) error {
 	if characterID == "" {
 		return models.Invalid("character_id is required")
 	}
@@ -417,12 +427,97 @@ func (r *CharacterRepository) UpdateHitPoints(ctx context.Context, campaignID, c
 		ctx,
 		bson.M{"character_id": characterID, "campaign_id": campaignID},
 		bson.M{"$set": bson.M{
-			"combat_stats.hit_points": hp,
-			"updated_at":              time.Now().UTC(),
+			"combat_stats.hit_points":  hp,
+			"combat_stats.death_saves": saves,
+			"updated_at":               time.Now().UTC(),
 		}},
 	)
 	if err != nil {
 		return fmt.Errorf("failed to update character hit points: %w", err)
+	}
+	if result.MatchedCount == 0 {
+		return models.NotFound("character")
+	}
+	return nil
+}
+
+// UpdateExperience writes a character's experience total back.
+//
+// Its own method for the reason UpdateSpellSlots is: the encounter service
+// holds no sheet of its own, and writing the whole struct back from a fight
+// would revert whatever else changed during it.
+func (r *CharacterRepository) UpdateExperience(ctx context.Context, characterID string, xp int) error {
+	if characterID == "" {
+		return models.Invalid("character_id is required")
+	}
+	if xp < 0 {
+		return models.Invalid("experience cannot be negative")
+	}
+	collection := r.client.Database().Collection(string(Characters))
+	result, err := collection.UpdateOne(
+		ctx,
+		bson.M{"character_id": characterID},
+		bson.M{"$set": bson.M{
+			"basic_info.experience_points": xp,
+			"updated_at":                   time.Now().UTC(),
+		}},
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update experience: %w", err)
+	}
+	if result.MatchedCount == 0 {
+		return models.NotFound("character")
+	}
+	return nil
+}
+
+// UpdateInventory writes a character's pack back, keyed by character_id.
+//
+// Its own method for the reason UpdateSpellSlots is: a turn holds a sheet read
+// at its start, and writing the whole struct back would revert anything else
+// that changed meanwhile.
+func (r *CharacterRepository) UpdateInventory(ctx context.Context, characterID string, inventory []models.InventoryItem) error {
+	if characterID == "" {
+		return models.Invalid("character_id is required")
+	}
+	collection := r.client.Database().Collection(string(Characters))
+	result, err := collection.UpdateOne(
+		ctx,
+		bson.M{"character_id": characterID},
+		bson.M{"$set": bson.M{
+			"inventory":  emptyIfNil(inventory),
+			"updated_at": time.Now().UTC(),
+		}},
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update inventory: %w", err)
+	}
+	if result.MatchedCount == 0 {
+		return models.NotFound("character")
+	}
+	return nil
+}
+
+// UpdateFeatures writes back a character's limited-use features.
+//
+// Its own method for the reason UpdateSpellSlots is: a turn holds a sheet read
+// at its start, and writing the whole struct back would revert anything else
+// that changed meanwhile.
+func (r *CharacterRepository) UpdateFeatures(ctx context.Context, characterID string, features []models.Feature) error {
+	if characterID == "" {
+		return models.Invalid("character_id is required")
+	}
+	collection := r.client.Database().Collection(string(Characters))
+	result, err := collection.UpdateOne(
+		ctx,
+		bson.M{"character_id": characterID},
+		bson.M{"$set": bson.M{
+			"features_and_abilities": emptyIfNil(features),
+			"updated_at":             time.Now().UTC(),
+		}},
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update features: %w", err)
 	}
 	if result.MatchedCount == 0 {
 		return models.NotFound("character")

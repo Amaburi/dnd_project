@@ -142,7 +142,7 @@ func SRDMonsters() []Monster {
 				{
 					Name: "Bite", AttackBonus: bonus(4), DamageDice: "2d4+2",
 					DamageType: DamagePiercing, ReachFeet: 5,
-					SaveDC: 11, SaveAbility: AbilityStrength,
+					SaveDC: 11, SaveAbility: AbilityStrength, SaveCondition: ConditionProne,
 					Description: "On a hit the target must succeed on a DC 11 Strength save or be knocked prone.",
 				},
 			},
@@ -183,7 +183,7 @@ func SRDMonsters() []Monster {
 				{
 					Name: "Bite", AttackBonus: bonus(5), DamageDice: "2d6+3",
 					DamageType: DamagePiercing, ReachFeet: 5,
-					SaveDC: 13, SaveAbility: AbilityStrength,
+					SaveDC: 13, SaveAbility: AbilityStrength, SaveCondition: ConditionProne,
 					Description: "On a hit the target must succeed on a DC 13 Strength save or be knocked prone.",
 				},
 			},

@@ -62,6 +62,10 @@ type CheckResult struct {
 	// could not even try, instead of describing a roll that did not decide
 	// anything.
 	AutomaticFailure bool `json:"automatic_failure,omitempty"`
+
+	// LegendaryResistance marks a failed save the creature chose to succeed
+	// instead. Reported, because a boss shrugging off Hold Person is the scene.
+	LegendaryResistance bool `json:"legendary_resistance,omitempty"`
 }
 
 // Succeeded reports whether the check met its DC.
@@ -81,6 +85,10 @@ func (r CheckResult) Summary() string {
 	// A save that was never rolled must not be described as a roll. The
 	// narration repeats this sentence faithfully, so an invented die becomes an
 	// invented scene.
+	if r.LegendaryResistance {
+		return fmt.Sprintf("%s fails a DC %d %s %s but uses legendary resistance to succeed instead",
+			r.Actor, r.DC, label, kind)
+	}
 	if r.AutomaticFailure {
 		return fmt.Sprintf("%s automatically fails a DC %d %s %s and cannot resist",
 			r.Actor, r.DC, label, kind)
@@ -133,6 +141,7 @@ func (r CheckResult) Facts() map[string]string {
 		"margin":            strconv.Itoa(r.Margin),
 		"was_close":         boolText(abs(r.Margin) <= 2),
 		"automatic_failure": boolText(r.AutomaticFailure),
+		"legendary":         boolText(r.LegendaryResistance),
 		"fact_summary":      r.Summary(),
 	}
 }
@@ -150,6 +159,18 @@ type AttackResult struct {
 
 	Outcome models.AttackOutcome `json:"outcome"`
 	Damage  *DamageResult        `json:"damage,omitempty"`
+
+	// SneakAttack reports that a rogue's Sneak Attack landed with this hit,
+	// and SneakAttackDamage is its share of Damage.Dealt before resistance.
+	// A caller spends the once-per-turn use only when this is true.
+	SneakAttack       bool `json:"sneak_attack,omitempty"`
+	SneakAttackDamage int  `json:"sneak_attack_damage,omitempty"`
+
+	Cover   models.Cover `json:"cover,omitempty"`
+	OffHand bool         `json:"off_hand,omitempty"`
+
+	// Rider is what a monster's hit imposed beyond damage: the wolf's trip.
+	Rider *RiderResult `json:"rider,omitempty"`
 
 	// TargetStatus is the target's state after the attack resolved, so a
 	// narration knows whether it just dropped someone.
@@ -192,6 +213,9 @@ func (r AttackResult) Summary() string {
 	}
 	if r.Damage != nil {
 		text += fmt.Sprintf(" for %d %s damage", r.Damage.Dealt, r.Damage.Type)
+		if r.SneakAttack {
+			text += fmt.Sprintf(", %d of it from Sneak Attack", r.SneakAttackDamage)
+		}
 		switch r.Damage.Affinity {
 		case models.AffinityResistant:
 			text += " (resisted, halved)"
@@ -206,6 +230,9 @@ func (r AttackResult) Summary() string {
 		text += fmt.Sprintf("; %s dies", r.Target)
 	case models.CombatantDying:
 		text += fmt.Sprintf("; %s drops to 0 hit points and is dying", r.Target)
+	}
+	if r.Rider != nil {
+		text += "; " + r.Rider.sentence(r.Target)
 	}
 	return text
 }
@@ -235,6 +262,14 @@ func (r AttackResult) Facts() map[string]string {
 		"damage_type":       "-",
 		"damage_expression": "-",
 		"damage_affinity":   string(models.AffinityNormal),
+
+		"sneak_attack": boolText(r.SneakAttack),
+		"cover":        coverText(r.Cover),
+		"off_hand":     boolText(r.OffHand),
+		"rider":        "none",
+	}
+	if r.Rider != nil {
+		facts["rider"] = r.Rider.sentence(r.Target)
 	}
 
 	if r.Damage != nil {
@@ -271,11 +306,7 @@ func (e *Engine) SkillCheck(c *models.Character, skill models.Skill, dc int, sit
 // AbilityCheck resolves a raw ability check, with no skill attached.
 func (e *Engine) AbilityCheck(c *models.Character, ability models.Ability, dc int, situational models.RollMode) CheckResult {
 	modifier := c.AbilityModifier(ability)
-
-	mode := situational
-	if c.ExhaustionEffects().DisadvantageOnAbilityChecks {
-		mode = mode.Combine(models.RollDisadvantage)
-	}
+	mode := c.AbilityCheckRollMode().Combine(situational)
 	roll := e.roller.D20(modifier, mode)
 
 	return CheckResult{
@@ -323,6 +354,46 @@ func (e *Engine) WeaponAttack(
 	target *models.Combatant,
 	situational models.RollMode,
 ) (AttackResult, error) {
+	return e.WeaponAttackWith(attacker, weapon, target, AttackOptions{Situational: situational})
+}
+
+// AttackOptions are the circumstances of an attack beyond the two creatures.
+//
+// The zero value is a plain attack with no class features, which is what
+// WeaponAttack passes -- deliberately, so a caller that never asked for Sneak
+// Attack cannot have its dice consumed by one.
+type AttackOptions struct {
+	Situational models.RollMode
+
+	// SneakAttackAvailable is the caller asserting the rogue has not used it
+	// this turn. The engine cannot know the turn; it only reports whether the
+	// hit qualified, and the caller spends the use.
+	SneakAttackAvailable bool
+
+	// AllyBesideTarget is Sneak Attack's second route: another enemy of the
+	// target within 5 feet of it. Declared, because nothing here models where
+	// anyone stands.
+	AllyBesideTarget bool
+
+	Cover models.Cover
+
+	// OffHand is two-weapon fighting's bonus attack, which adds no positive
+	// ability modifier to its damage. The caller checks it is allowed.
+	OffHand bool
+}
+
+// WeaponAttackWith resolves a character's attack under stated circumstances.
+func (e *Engine) WeaponAttackWith(
+	attacker *models.Character,
+	weapon models.InventoryItem,
+	target *models.Combatant,
+	opts AttackOptions,
+) (AttackResult, error) {
+	// Total cover is not a bonus: the target simply cannot be attacked.
+	if opts.Cover.BlocksTargeting() {
+		return AttackResult{}, models.Invalid("%s is behind total cover and cannot be targeted", target.Name)
+	}
+
 	profile, err := attacker.AttackWith(weapon)
 	if err != nil {
 		return AttackResult{}, err
@@ -334,31 +405,130 @@ func (e *Engine) WeaponAttack(
 	melee, close := reachOf(profile)
 	mode := profile.Mode.
 		Combine(target.DefenderAttackMode(melee)).
-		Combine(situational)
+		Combine(opts.Situational)
 
+	effectiveAC := target.ArmorClass + opts.Cover.ACBonus()
 	roll := e.roller.D20(profile.AttackBonus, mode)
-	outcome := models.ResolveAttack(roll, target.ArmorClass, profile.CritRange)
+	outcome := models.ResolveAttack(roll, effectiveAC, profile.CritRange)
 	outcome = upgradeToCritical(outcome, target, close)
 
 	result := AttackResult{
 		Attacker: attacker.Name, Target: target.Name, Weapon: profile.Name,
 		AttackBonus: profile.AttackBonus, Roll: roll,
-		TargetAC: target.ArmorClass, CritRange: profile.CritRange,
-		Outcome: outcome,
+		TargetAC: effectiveAC, CritRange: profile.CritRange,
+		Outcome: outcome, Cover: opts.Cover, OffHand: opts.OffHand,
 	}
 
 	if outcome.Hit() {
-		damage, err := e.applyDamage(target, profile.DamageExpression(), profile.DamageType,
-			outcome == models.AttackCritical)
+		critical := outcome == models.AttackCritical
+
+		expression := profile.DamageExpression()
+		if opts.OffHand {
+			expression = offHandExpression(attacker, profile)
+		}
+		rolls := []weaponRoll{{expression: expression}}
+
+		if sneakAttackQualifies(attacker, weapon, profile, mode, opts) {
+			dice := attacker.SneakAttackDice()
+			rolls = append(rolls, weaponRoll{expression: fmt.Sprintf("%dd6", dice), sneak: true})
+			result.SneakAttack = true
+		}
+
+		damage, sneak, err := e.applyWeaponDamage(target, rolls, profile.DamageType, critical)
 		if err != nil {
 			return AttackResult{}, err
 		}
 		result.Damage = damage
+		result.SneakAttackDamage = sneak
 	}
 
 	result.TargetStatus = target.Status
 	result.TargetHP = target.HitPoints
 	return result, nil
+}
+
+// sneakAttackQualifies applies the Sneak Attack rules to one hit.
+//
+// A finesse or ranged weapon, and either advantage on the roll, or an enemy of
+// the target beside it and no disadvantage.
+func sneakAttackQualifies(
+	attacker *models.Character,
+	weapon models.InventoryItem,
+	profile models.AttackProfile,
+	mode models.RollMode,
+	opts AttackOptions,
+) bool {
+	if !opts.SneakAttackAvailable || attacker.SneakAttackDice() == 0 || weapon.Weapon == nil {
+		return false
+	}
+	if !weapon.Weapon.HasProperty(models.PropertyFinesse) && profile.RangeNormal == 0 {
+		return false
+	}
+	switch {
+	case mode == models.RollAdvantage:
+		return true
+	case opts.AllyBesideTarget && mode != models.RollDisadvantage:
+		return true
+	}
+	return false
+}
+
+// offHandExpression is the damage of two-weapon fighting's bonus attack: the
+// weapon's dice, with no positive ability modifier.
+func offHandExpression(attacker *models.Character, profile models.AttackProfile) string {
+	bonus := profile.DamageBonus
+	if ability := attacker.AbilityModifier(profile.Ability); ability > 0 {
+		bonus -= ability
+	}
+	switch {
+	case bonus > 0:
+		return fmt.Sprintf("%s+%d", profile.DamageDice, bonus)
+	case bonus < 0:
+		return fmt.Sprintf("%s%d", profile.DamageDice, bonus)
+	default:
+		return profile.DamageDice
+	}
+}
+
+type weaponRoll struct {
+	expression string
+	sneak      bool
+}
+
+// applyWeaponDamage rolls every damage expression an attack deals and applies
+// them to the target as one instance.
+//
+// One instance matters twice: resistance halves the total rather than each
+// part (3 and 3 resisted is 3, not 2), and damage taken while down adds death
+// save failures per instance, not per die expression.
+func (e *Engine) applyWeaponDamage(
+	target *models.Combatant,
+	rolls []weaponRoll,
+	damageType models.DamageType,
+	critical bool,
+) (*DamageResult, int, error) {
+	result := &DamageResult{Type: damageType, Critical: critical}
+	var expressions []string
+	sneak := 0
+
+	for _, r := range rolls {
+		rolled, err := e.roller.RollDamage(r.expression, critical)
+		if err != nil {
+			return nil, 0, err
+		}
+		expressions = append(expressions, rolled.Expression.String())
+		result.Rolls = append(result.Rolls, rolled.Rolls...)
+		result.Modifier += rolled.Modifier
+		result.Rolled += rolled.Total
+		if r.sneak {
+			sneak += rolled.Total
+		}
+	}
+
+	result.Expression = strings.Join(expressions, " + ")
+	result.Affinity = target.AffinityTo(damageType)
+	result.Dealt = target.TakeDamage(result.Rolled, damageType, critical)
+	return result, sneak, nil
 }
 
 // MonsterAttack resolves a monster's attack action against a combatant.
@@ -371,9 +541,30 @@ func (e *Engine) MonsterAttack(
 	target *models.Combatant,
 	situational models.RollMode,
 ) (AttackResult, error) {
+	return e.MonsterAttackWith(attacker, action, target, MonsterAttackOptions{Situational: situational})
+}
+
+// MonsterAttackWith resolves a monster's attack under stated circumstances,
+// including whatever its hit imposes beyond damage.
+//
+// The rider used to be prose in the action's description, and prose is never
+// rolled: no wolf ever knocked anyone down.
+func (e *Engine) MonsterAttackWith(
+	attacker *models.Combatant,
+	action models.MonsterAction,
+	target *models.Combatant,
+	opts MonsterAttackOptions,
+) (AttackResult, error) {
 	if action.AttackBonus == nil {
 		return AttackResult{}, models.Invalid("action %q is not an attack", action.Name)
 	}
+	// Checked before the first die: a rider that cannot be resolved must not
+	// leave half an attack behind.
+	if action.SaveCondition != "" && opts.TargetSave == nil {
+		return AttackResult{}, models.Invalid("resolving %s needs %s's %s saving throw, and none was given",
+			action.Name, target.Name, action.SaveAbility)
+	}
+	situational := opts.Situational
 
 	// A monster action carries a reach or a range; anything with a range is a
 	// ranged attack and so cannot land an automatic critical.
@@ -406,6 +597,11 @@ func (e *Engine) MonsterAttack(
 			return AttackResult{}, err
 		}
 		result.Damage = damage
+	}
+
+	// A corpse is not tripped.
+	if outcome.Hit() && target.Status != models.CombatantDead {
+		result.Rider = e.monsterRider(attacker, action, target, opts)
 	}
 
 	result.TargetStatus = target.Status
@@ -489,6 +685,13 @@ func withSign(n int) string {
 		return "+" + strconv.Itoa(n)
 	}
 	return strconv.Itoa(n)
+}
+
+func coverText(c models.Cover) string {
+	if c == models.CoverNone {
+		return "none"
+	}
+	return string(c)
 }
 
 func boolText(b bool) string {

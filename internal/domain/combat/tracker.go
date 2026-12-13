@@ -162,6 +162,17 @@ func (t *Tracker) NextTurn() (*models.Combatant, bool) {
 		return nil, false
 	}
 
+	// The turn that is ending ends surprise for the creature whose it was.
+	// Surprise lasts exactly the first turn, so it is cleared here -- when that
+	// turn passes -- rather than at a round boundary, which would let a
+	// surprised creature late in the order react before its turn had come.
+	if index := t.encounter.CombatState.Turn; index >= 0 && index < total {
+		ending := &t.encounter.Combatants[index]
+		ending.Surprised = false
+		// Disengage lasts until the end of the turn it was taken on.
+		ending.Disengaged = false
+	}
+
 	// At most one full lap: if everyone is down there is no next turn.
 	for step := 0; step < total; step++ {
 		t.encounter.CombatState.Turn++
@@ -172,7 +183,9 @@ func (t *Tracker) NextTurn() (*models.Combatant, bool) {
 		}
 
 		current := &t.encounter.Combatants[t.encounter.CombatState.Turn]
-		if current.Status == models.CombatantDead {
+		// The dead and the fled keep their place in the order but never act
+		// again. The dying do get turns: that is when they roll death saves.
+		if current.Status == models.CombatantDead || current.Status == models.CombatantFled {
 			continue
 		}
 
@@ -187,7 +200,8 @@ func (t *Tracker) NextTurn() (*models.Combatant, bool) {
 func (t *Tracker) SidesRemaining() (party, foes int) {
 	for i := range t.encounter.Combatants {
 		c := &t.encounter.Combatants[i]
-		if c.IsDown() {
+		// Fled counts as out: a fight every enemy ran from is a fight won.
+		if c.IsOut() {
 			continue
 		}
 		if c.Side() == models.SideParty {

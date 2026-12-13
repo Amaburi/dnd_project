@@ -18,6 +18,16 @@ const (
 // 5e does not stack these: any number of sources of advantage still grants one
 // advantage, and a single source of the opposite cancels it to a normal roll.
 func (m RollMode) Combine(other RollMode) RollMode {
+	// An unset mode is a normal roll. Treating "" as a third mode made it
+	// cancel advantage, which went unnoticed only because every caller used
+	// to spell RollNormal out.
+	if m == "" {
+		m = RollNormal
+	}
+	if other == "" {
+		other = RollNormal
+	}
+
 	switch {
 	case m == other:
 		return m

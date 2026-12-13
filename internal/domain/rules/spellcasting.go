@@ -32,8 +32,15 @@ type CastResult struct {
 	Damage  *DamageResult `json:"damage,omitempty"`
 	Healing int           `json:"healing,omitempty"`
 
+	// HitSave is the save an attack spell calls for on a hit: Ray of Sickness
+	// hits, and then the target resists the poison.
+	HitSave *CheckResult `json:"hit_save,omitempty"`
+
 	Condition        models.Condition `json:"condition,omitempty"`
 	ConditionApplied bool             `json:"condition_applied,omitempty"`
+
+	// Effects are the conditions the spell left behind and how each ends.
+	Effects []models.ConditionEffect `json:"effects,omitempty"`
 
 	Projectiles  int                    `json:"projectiles"`
 	TargetStatus models.CombatantStatus `json:"target_status"`
@@ -58,16 +65,7 @@ func (r CastResult) Summary() string {
 			fmt.Fprintf(&b, " at %s and misses", r.Target)
 		}
 	case r.Save != nil:
-		if r.Save.AutomaticFailure {
-			fmt.Fprintf(&b, "; %s cannot resist and automatically fails the DC %d %s save",
-				r.Target, r.Save.DC, r.Save.Ability)
-			break
-		}
-		outcome := "fails"
-		if r.Save.Succeeded() {
-			outcome = "succeeds on"
-		}
-		fmt.Fprintf(&b, "; %s %s a DC %d %s save", r.Target, outcome, r.Save.DC, r.Save.Ability)
+		fmt.Fprintf(&b, "; %s", saveClause(r.Target, *r.Save))
 	case r.Healing > 0:
 		fmt.Fprintf(&b, " on %s", r.Target)
 	}
@@ -77,6 +75,9 @@ func (r CastResult) Summary() string {
 	}
 	if r.Healing > 0 {
 		fmt.Fprintf(&b, ", restoring %d hit points", r.Healing)
+	}
+	if r.HitSave != nil {
+		fmt.Fprintf(&b, "; %s", saveClause(r.Target, *r.HitSave))
 	}
 	if r.ConditionApplied {
 		fmt.Fprintf(&b, "; %s is %s", r.Target, r.Condition)
@@ -100,6 +101,8 @@ func (r CastResult) Facts() map[string]string {
 		outcome = "hit"
 	case len(r.Attacks) > 0:
 		outcome = "miss"
+	case r.Save != nil && r.Save.LegendaryResistance:
+		outcome = "resisted through legendary resistance"
 	case r.Save != nil && r.Save.Succeeded():
 		outcome = "resisted"
 	case r.Save != nil && r.Save.AutomaticFailure:
@@ -132,6 +135,7 @@ func (r CastResult) Facts() map[string]string {
 		"save_dc":         "0",
 		"save_total":      "none",
 		"save_automatic":  "no",
+		"save_legendary":  "no",
 		"target_hp":       fmt.Sprintf("%d/%d", r.TargetHP.Current, r.TargetHP.Maximum),
 		"target_status":   string(r.TargetStatus),
 		"fact_summary":    r.Summary(),
@@ -144,14 +148,19 @@ func (r CastResult) Facts() map[string]string {
 	if r.ConditionApplied {
 		facts["condition"] = string(r.Condition)
 	}
-	if r.Save != nil {
-		facts["save_ability"] = string(r.Save.Ability)
-		facts["save_dc"] = strconv.Itoa(r.Save.DC)
-		facts["save_automatic"] = boolText(r.Save.AutomaticFailure)
+	save := r.Save
+	if save == nil {
+		save = r.HitSave
+	}
+	if save != nil {
+		facts["save_ability"] = string(save.Ability)
+		facts["save_dc"] = strconv.Itoa(save.DC)
+		facts["save_automatic"] = boolText(save.AutomaticFailure)
+		facts["save_legendary"] = boolText(save.LegendaryResistance)
 		// A save that was never rolled reports no total; a 0 would read as a
 		// roll and the narration would describe one.
-		if !r.Save.AutomaticFailure {
-			facts["save_total"] = strconv.Itoa(r.Save.Roll.Total)
+		if !save.AutomaticFailure {
+			facts["save_total"] = strconv.Itoa(save.Roll.Total)
 		}
 	}
 	return facts
@@ -200,9 +209,46 @@ func (e *Engine) CastSpell(
 	target *models.Combatant,
 	situational models.RollMode,
 ) (CastResult, error) {
+	return e.CastSpellWith(caster, def, slotLevel, target, CastOptions{Situational: situational})
+}
+
+// CastOptions are the circumstances of a cast beyond caster and target.
+type CastOptions struct {
+	Situational models.RollMode
+	Cover       models.Cover
+
+	// CasterID and Now stamp the effects a landed spell leaves, so they can be
+	// ended again: CasterID is the caster's combatant, which is what breaking
+	// concentration looks for.
+	CasterID string
+	Now      models.TurnStamp
+
+	// InCombat is whether the caster's side is fighting the target. Charm
+	// Person is resisted with advantage then.
+	InCombat bool
+
+	// TargetSave gives the target's saving throw modifier for an attack spell
+	// that calls for a save on a hit. Such a spell with none is refused before
+	// anything is spent.
+	TargetSave func(models.Ability) int
+}
+
+// CastSpellWith resolves an attack or automatic spell under stated circumstances.
+func (e *Engine) CastSpellWith(
+	caster *models.Character,
+	def models.SpellDefinition,
+	slotLevel int,
+	target *models.Combatant,
+	opts CastOptions,
+) (CastResult, error) {
 	if def.Resolution == models.SpellResolutionSave {
 		return CastResult{}, models.Invalid(
 			"%s is resisted with a saving throw; resolve it with CastSpellVersusSave", def.Name)
+	}
+	// Everything that would refuse the cast is checked before the slot is
+	// taken, so a refused cast spends nothing.
+	if err := CastRefusal(def, target, opts); err != nil {
+		return CastResult{}, err
 	}
 	if err := e.prepareCast(caster, def, slotLevel); err != nil {
 		return CastResult{}, err
@@ -218,12 +264,12 @@ func (e *Engine) CastSpell(
 
 	switch def.Resolution {
 	case models.SpellResolutionAttack:
-		if err := e.castAttackSpell(caster, def, slotLevel, level, projectiles, target, situational, &result); err != nil {
+		if err := e.castAttackSpell(caster, def, slotLevel, level, projectiles, target, opts, &result); err != nil {
 			return CastResult{}, err
 		}
 
 	case models.SpellResolutionAuto:
-		if err := e.castAutomaticSpell(caster, def, slotLevel, level, projectiles, target, &result); err != nil {
+		if err := e.castAutomaticSpell(caster, def, slotLevel, level, projectiles, target, opts, &result); err != nil {
 			return CastResult{}, err
 		}
 	}
@@ -239,10 +285,12 @@ func (e *Engine) castAttackSpell(
 	def models.SpellDefinition,
 	slotLevel, level, projectiles int,
 	target *models.Combatant,
-	situational models.RollMode,
+	opts CastOptions,
 	result *CastResult,
 ) error {
+	cover := opts.Cover
 	bonus := caster.SpellAttackModifier()
+	effectiveAC := target.ArmorClass + cover.ACBonus()
 	perProjectile := def.DamageAt(slotLevel, level)
 
 	// A spell attack is still an attack: the caster's own conditions and the
@@ -251,18 +299,18 @@ func (e *Engine) castAttackSpell(
 	melee := def.Range == 0
 	mode := caster.SpellAttackRollMode().
 		Combine(target.DefenderAttackMode(melee)).
-		Combine(situational)
+		Combine(opts.Situational)
 
 	for i := 0; i < projectiles; i++ {
 		roll := e.roller.D20(bonus, mode)
-		outcome := models.ResolveAttack(roll, target.ArmorClass, caster.CritRange())
+		outcome := models.ResolveAttack(roll, effectiveAC, caster.CritRange())
 		outcome = upgradeToCritical(outcome, target, melee)
 
 		attack := AttackResult{
 			Attacker: caster.Name, Target: target.Name, Weapon: def.Name,
 			AttackBonus: bonus, Roll: roll,
-			TargetAC: target.ArmorClass, CritRange: caster.CritRange(),
-			Outcome: outcome,
+			TargetAC: effectiveAC, CritRange: caster.CritRange(),
+			Outcome: outcome, Cover: cover,
 		}
 
 		if outcome.Hit() && !perProjectile.IsZero() {
@@ -281,14 +329,21 @@ func (e *Engine) castAttackSpell(
 		result.Attacks = append(result.Attacks, attack)
 	}
 
-	// A condition rides on a hit for an attack spell.
-	if result.Hits > 0 && def.Condition != "" {
-		applied, err := e.ApplyCondition(target, def.Condition)
-		if err != nil {
-			return err
-		}
-		result.ConditionApplied = applied
+	// A condition rides on a hit for an attack spell -- directly, or through a
+	// saving throw the hit calls for.
+	if result.Hits == 0 || def.Condition == "" || target.Status == models.CombatantDead {
+		return nil
 	}
+	dc := caster.SpellSaveDC()
+	if ability := def.Effect.HitSaveAbility; ability != "" {
+		save := e.combatantSave(target, ability, opts.TargetSave(ability), dc, models.RollNormal)
+		resistLegendary(target, &save, models.ShouldUseLegendaryResistance(def))
+		result.HitSave = &save
+		if save.Succeeded() {
+			return nil
+		}
+	}
+	imposeSpell(def, target, dc, opts, result)
 	return nil
 }
 
@@ -299,6 +354,7 @@ func (e *Engine) castAutomaticSpell(
 	def models.SpellDefinition,
 	slotLevel, level, projectiles int,
 	target *models.Combatant,
+	opts CastOptions,
 	result *CastResult,
 ) error {
 	if def.Heals() {
@@ -338,13 +394,7 @@ func (e *Engine) castAutomaticSpell(
 		result.Hits = projectiles
 	}
 
-	if def.Condition != "" {
-		applied, err := e.ApplyCondition(target, def.Condition)
-		if err != nil {
-			return err
-		}
-		result.ConditionApplied = applied
-	}
+	imposeSpell(def, target, caster.SpellSaveDC(), opts, result)
 	return nil
 }
 
@@ -359,9 +409,31 @@ func (e *Engine) CastSpellVersusSave(
 	target *models.Combatant,
 	targetSaveModifier int,
 ) (CastResult, error) {
+	return e.CastSpellVersusSaveWith(caster, def, slotLevel, target, targetSaveModifier, CastOptions{})
+}
+
+// CastSpellVersusSaveWith resolves a save spell under stated circumstances.
+//
+// Cover adds to a Dexterity save unless the spell says otherwise (Sacred Flame
+// does), and total cover stops a spell that picks its target -- but not one
+// that fills an area, which reaches around the obstacle.
+func (e *Engine) CastSpellVersusSaveWith(
+	caster *models.Character,
+	def models.SpellDefinition,
+	slotLevel int,
+	target *models.Combatant,
+	targetSaveModifier int,
+	opts CastOptions,
+) (CastResult, error) {
 	if def.Resolution != models.SpellResolutionSave {
 		return CastResult{}, models.Invalid(
 			"%s is not resisted with a saving throw; resolve it with CastSpell", def.Name)
+	}
+	if err := CastRefusal(def, target, opts); err != nil {
+		return CastResult{}, err
+	}
+	if def.SaveAbility == models.AbilityDexterity && !def.IgnoresCover {
+		targetSaveModifier += opts.Cover.DexSaveBonus()
 	}
 	if err := e.prepareCast(caster, def, slotLevel); err != nil {
 		return CastResult{}, err
@@ -369,30 +441,19 @@ func (e *Engine) CastSpellVersusSave(
 
 	dc := caster.SpellSaveDC()
 
-	// A helpless creature does not roll Strength or Dexterity saves at all --
-	// it fails them. This is most of what Hold Person is for, and skipping the
-	// roll matters: rolling and then discarding the result would consume a die
-	// from a scripted sequence and make the outcome look decided when it was
-	// not.
-	automatic := target.AutoFailsSave(def.SaveAbility)
+	// A helpless creature fails Strength and Dexterity saves without rolling,
+	// which is most of what Hold Person is for; combatantSave says why the roll
+	// is skipped rather than discarded.
+	situational := models.RollNormal
+	if def.SaveAdvantageInCombat && opts.InCombat {
+		situational = models.RollAdvantage
+	}
+	save := e.combatantSave(target, def.SaveAbility, targetSaveModifier, dc, situational)
 
-	save := CheckResult{
-		Kind: KindSavingThrow, Actor: target.Name, Ability: def.SaveAbility,
-		Modifier: targetSaveModifier, DC: dc, AutomaticFailure: automatic,
-	}
-	if automatic {
-		save.Outcome = models.OutcomeFailure
-		save.Margin = 0
-	} else {
-		mode := models.RollNormal
-		if def.SaveAbility == models.AbilityDexterity && target.HasCondition(models.ConditionRestrained) {
-			mode = models.RollDisadvantage
-		}
-		roll := e.roller.D20(targetSaveModifier, mode)
-		save.Roll = roll
-		save.Outcome = models.ResolveCheck(roll, dc)
-		save.Margin = roll.Total - dc
-	}
+	// Legendary Resistance turns a failed save into a success. Whether a use is
+	// worth spending is the DM's call, written down in
+	// ShouldUseLegendaryResistance.
+	resistLegendary(target, &save, models.ShouldUseLegendaryResistance(def))
 
 	result := CastResult{
 		Caster: caster.Name, Spell: def.Name, SlotLevel: slotLevel,
@@ -435,12 +496,8 @@ func (e *Engine) CastSpellVersusSave(
 	// The condition lands only on a failed save. Immunity is reported rather
 	// than assumed, or the narration describes a paralysed creature that is
 	// still swinging.
-	if !save.Succeeded() && def.Condition != "" {
-		applied, err := e.ApplyCondition(target, def.Condition)
-		if err != nil {
-			return CastResult{}, err
-		}
-		result.ConditionApplied = applied
+	if !save.Succeeded() {
+		imposeSpell(def, target, dc, opts, &result)
 	}
 
 	result.TargetStatus = target.Status

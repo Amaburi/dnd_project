@@ -34,6 +34,10 @@ type TacticalChoice struct {
 	// Retreat marks a creature that would rather leave than fight on, which a
 	// wounded animal should be allowed to do.
 	Retreat bool `json:"retreat"`
+
+	// Escape spends the turn breaking free of a web or a grapple. It is only
+	// honoured for a creature that something is actually holding.
+	Escape bool `json:"escape"`
 }
 
 // TacticsResponse is a validated choice plus what it cost.
@@ -79,6 +83,7 @@ func (s *Service) ChooseTactics(ctx context.Context, req *TacticsRequest) (*Tact
 		"self_status":  combatantLine(req.Self),
 		"traits":       traitNames(req.Monster),
 		"actions":      actionMenu(actions),
+		"escape":       escapeMenu(req.Self),
 		"enemies":      combatantList(living),
 		"allies":       combatantList(livingTargets(req.Allies)),
 		"round":        fmt.Sprintf("%d", maxInt(req.Round, 1)),
@@ -108,6 +113,11 @@ func (s *Service) ChooseTactics(ctx context.Context, req *TacticsRequest) (*Tact
 	choice, err := ParseTacticalChoice(resp.Choices[0].Message.Content)
 	if err != nil {
 		return nil, err
+	}
+
+	// An offer of escape nothing was holding the creature to is no choice at all.
+	if choice.Escape && len(req.Self.Escapable()) == 0 {
+		choice.Escape = false
 	}
 
 	out := &TacticsResponse{
@@ -164,15 +174,38 @@ func ParseTacticalChoice(content string) (TacticalChoice, error) {
 
 // attackActions returns the statblock entries a monster can actually attack
 // with, skipping multiattack routines that only refer to others.
+// attackActions is the menu the model chooses from.
+//
+// Multiattack is offered, and offered first. It used to be skipped outright, so
+// every monster that should attack twice attacked once and fought at half
+// strength. It is listed only when every part names a real attack, and first
+// so the fallback for an unusable choice is the monster's best option rather
+// than its weakest.
 func attackActions(m *models.Monster) []models.MonsterAction {
-	var out []models.MonsterAction
+	var multi, single []models.MonsterAction
 	for _, a := range m.Actions {
-		if a.IsMultiattack() || a.AttackBonus == nil {
-			continue
+		switch {
+		case a.IsMultiattack():
+			if multiattackIsResolvable(m, a) {
+				multi = append(multi, a)
+			}
+		case a.AttackBonus != nil:
+			single = append(single, a)
 		}
-		out = append(out, a)
 	}
-	return out
+	return append(multi, single...)
+}
+
+// multiattackIsResolvable reports whether every part of a multiattack is an
+// attack the engine can roll.
+func multiattackIsResolvable(m *models.Monster, a models.MonsterAction) bool {
+	for _, part := range a.Multiattack {
+		named, ok := m.Action(part.ActionName)
+		if !ok || named.AttackBonus == nil || part.Count < 1 {
+			return false
+		}
+	}
+	return len(a.Multiattack) > 0
 }
 
 func findAction(actions []models.MonsterAction, name string) (models.MonsterAction, bool) {
@@ -187,7 +220,7 @@ func findAction(actions []models.MonsterAction, name string) (models.MonsterActi
 func livingTargets(combatants []models.Combatant) []models.Combatant {
 	var out []models.Combatant
 	for _, c := range combatants {
-		if c.Status == models.CombatantDead {
+		if c.Status == models.CombatantDead || c.Status == models.CombatantFled {
 			continue
 		}
 		out = append(out, c)
@@ -205,8 +238,38 @@ func findCombatant(combatants []models.Combatant, name string) (models.Combatant
 }
 
 func combatantLine(c models.Combatant) string {
-	return fmt.Sprintf("%s, %d/%d hit points, AC %d, status %s",
+	line := fmt.Sprintf("%s, %d/%d hit points, AC %d, status %s",
 		c.Name, c.HitPoints.Current, c.HitPoints.Maximum, c.ArmorClass, c.Status)
+	// A prone fighter is easier to reach and a restrained one easier to hit;
+	// a tactician who cannot see conditions cannot use them.
+	if len(c.Conditions) > 0 {
+		names := make([]string, len(c.Conditions))
+		for i, cond := range c.Conditions {
+			names[i] = string(cond)
+		}
+		line += ", " + strings.Join(names, ", ")
+	}
+	return line
+}
+
+// escapeMenu lists what the creature could spend its turn breaking free of.
+func escapeMenu(self models.Combatant) string {
+	held := self.Escapable()
+	if len(held) == 0 {
+		return "(nothing is holding you)"
+	}
+	lines := make([]string, 0, len(held))
+	for _, e := range held {
+		switch {
+		case e.EscapeAbility != "":
+			lines = append(lines, fmt.Sprintf("- %s by %s: a %s check against DC %d", e.Condition, e.Source, e.EscapeAbility, e.DC))
+		case e.DC > 0:
+			lines = append(lines, fmt.Sprintf("- %s: an Athletics or Acrobatics check against DC %d", e.Condition, e.DC))
+		default:
+			lines = append(lines, fmt.Sprintf("- %s: a contest against the grappler's Athletics", e.Condition))
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func combatantList(combatants []models.Combatant) string {
@@ -223,6 +286,19 @@ func combatantList(combatants []models.Combatant) string {
 func actionMenu(actions []models.MonsterAction) string {
 	lines := make([]string, 0, len(actions))
 	for _, a := range actions {
+		if a.IsMultiattack() {
+			parts := make([]string, 0, len(a.Multiattack))
+			for _, part := range a.Multiattack {
+				if part.Count > 1 {
+					parts = append(parts, fmt.Sprintf("%s x%d", part.ActionName, part.Count))
+				} else {
+					parts = append(parts, part.ActionName)
+				}
+			}
+			lines = append(lines, fmt.Sprintf("- %s: makes %s in one turn (usually the best choice)",
+				a.Name, strings.Join(parts, ", ")))
+			continue
+		}
 		bonus := 0
 		if a.AttackBonus != nil {
 			bonus = *a.AttackBonus

@@ -320,3 +320,63 @@ func TestSidesRemaining(t *testing.T) {
 		t.Errorf("sides = %d party, %d foes; want 1 and 1", party, foes)
 	}
 }
+
+// Surprise lasts exactly one turn: the creature's first. It is cleared when
+// that turn passes, not when the round does, so a surprised creature late in
+// the order still cannot react to the ones before it.
+func TestSurpriseEndsWhenTheCreaturesFirstTurnPasses(t *testing.T) {
+	ambushed := combatant("Guard", "enemy", 5, 11)
+	ambushed.Surprised = true
+	tr := encounter(combatant("Thistle", "player", 20, 20), ambushed)
+	_ = tr.RollInitiative(dice.NewSeeded(4))
+
+	guard, _ := tr.Find("Guard")
+	if !guard.Surprised {
+		t.Fatal("the guard lost surprise before its turn came")
+	}
+
+	// Thistle's turn ends; the guard's begins. Still surprised during it.
+	next, _ := tr.NextTurn()
+	if next.Name != "Guard" || !next.Surprised {
+		t.Fatalf("next = %+v, want the still-surprised guard", next)
+	}
+
+	// The guard's turn ends: surprise is over.
+	_, _ = tr.NextTurn()
+	guard, _ = tr.Find("Guard")
+	if guard.Surprised {
+		t.Error("surprise outlasted the guard's first turn")
+	}
+}
+
+// A creature that fled is out of the fight: if every enemy has fled, the party
+// has won.
+func TestFleeingEnemiesEndTheFight(t *testing.T) {
+	coward := combatant("Goblin", "enemy", 10, 7)
+	tr := encounter(combatant("Thistle", "player", 20, 20), coward)
+	_ = tr.RollInitiative(dice.NewSeeded(4))
+
+	goblin, _ := tr.Find("Goblin")
+	goblin.Status = models.CombatantFled
+
+	party, foes := tr.SidesRemaining()
+	if party != 1 || foes != 0 {
+		t.Errorf("sides = %d/%d, want 1/0 with the goblin fled", party, foes)
+	}
+	if outcome, decided := tr.Outcome(); !decided || outcome != "victory" {
+		t.Errorf("outcome = (%q, %v), want a victory", outcome, decided)
+	}
+}
+
+// A fled creature does not get turns.
+func TestNextTurnSkipsTheFled(t *testing.T) {
+	gone := combatant("Goblin", "enemy", 15, 7)
+	gone.Status = models.CombatantFled
+	tr := encounter(combatant("A", "player", 20, 20), gone, combatant("C", "player", 10, 20))
+	_ = tr.RollInitiative(dice.NewSeeded(4))
+
+	next, _ := tr.NextTurn()
+	if next.Name == "Goblin" {
+		t.Error("a fled goblin was given a turn")
+	}
+}

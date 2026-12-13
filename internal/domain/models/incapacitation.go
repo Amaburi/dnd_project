@@ -92,25 +92,42 @@ func (c *Combatant) CanAct() (bool, string) {
 	switch c.Status {
 	case CombatantDead:
 		return false, fmt.Sprintf("%s is dead", c.Name)
+	case CombatantFled:
+		return false, fmt.Sprintf("%s has fled the fight", c.Name)
 	case CombatantDying, CombatantStable, CombatantUnconscious:
 		return false, fmt.Sprintf("%s is unconscious and cannot act", c.Name)
 	}
 	if cond, blocked := firstPreventing(c.Conditions, Condition.PreventsAction); blocked {
 		return false, fmt.Sprintf("%s is %s and cannot take actions", c.Name, cond)
 	}
+	// Surprise is not a condition, which is why it is checked separately: it
+	// ends when the creature's first turn does, not on a save or a spell.
+	if c.Surprised {
+		return false, fmt.Sprintf("%s is surprised and can do nothing on this turn", c.Name)
+	}
 	return true, ""
 }
 
 // CanMove reports whether a combatant may move, and why not.
 func (c *Combatant) CanMove() (bool, string) {
-	if c.Status == CombatantDead {
+	switch c.Status {
+	case CombatantDead:
 		return false, fmt.Sprintf("%s is dead", c.Name)
+	case CombatantFled:
+		return false, fmt.Sprintf("%s has fled the fight", c.Name)
+	}
+	if c.Surprised {
+		return false, fmt.Sprintf("%s is surprised and cannot move on this turn", c.Name)
 	}
 	if c.IsDown() {
 		return false, fmt.Sprintf("%s is unconscious and cannot move", c.Name)
 	}
 	if cond, blocked := firstPreventing(c.Conditions, Condition.PreventsMovement); blocked {
 		return false, fmt.Sprintf("%s is held fast and cannot move (%s)", c.Name, cond)
+	}
+	// Speed 0 with no condition that says so: Hypnotic Pattern's charm.
+	if effect, held := c.speedZeroEffect(); held {
+		return false, fmt.Sprintf("%s has a speed of 0 and cannot move (%s)", c.Name, effect.Source)
 	}
 	return true, ""
 }

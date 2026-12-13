@@ -28,6 +28,10 @@ const (
 	// desk, opening a chest, pulling a lever.
 	IntentInteract IntentAction = "interact"
 
+	// IntentCombatAction is one of the standard combat actions that is not an
+	// attack: Dash, Disengage, Dodge.
+	IntentCombatAction IntentAction = "combat_action"
+
 	// IntentNarrative covers anything with no mechanical consequence -- looking
 	// around, describing a gesture. It needs narration, not resolution.
 	IntentNarrative IntentAction = "narrative"
@@ -40,7 +44,65 @@ const (
 // IntentActions lists every action an intent may name.
 var IntentActions = []IntentAction{
 	IntentAttack, IntentSkillCheck, IntentSavingThrow, IntentCastSpell,
-	IntentUseItem, IntentMove, IntentTalk, IntentInteract, IntentNarrative, IntentUnclear,
+	IntentUseItem, IntentMove, IntentTalk, IntentInteract, IntentCombatAction,
+	IntentNarrative, IntentUnclear,
+}
+
+// Maneuver is a special form an attack can take.
+type Maneuver string
+
+const (
+	ManeuverNone Maneuver = ""
+
+	// ManeuverOffHand is two-weapon fighting's bonus action attack.
+	ManeuverOffHand Maneuver = "off_hand"
+
+	// Grapple and shove replace one attack of the Attack action.
+	ManeuverGrapple    Maneuver = "grapple"
+	ManeuverShoveProne Maneuver = "shove_prone"
+	ManeuverShoveAway  Maneuver = "shove_away"
+)
+
+// Valid reports whether m is recognised.
+func (m Maneuver) Valid() bool {
+	switch m {
+	case ManeuverNone, ManeuverOffHand, ManeuverGrapple, ManeuverShoveProne, ManeuverShoveAway:
+		return true
+	}
+	return false
+}
+
+// CombatActionKind is a standard combat action that is not an attack.
+//
+// Help, Hide, Ready and Search are absent on purpose: Hide and Search are
+// skill checks, Help is the ally_helping advantage reason, and Ready needs a
+// trigger this engine has no way to watch for.
+type CombatActionKind string
+
+const (
+	CombatDash      CombatActionKind = "dash"
+	CombatDisengage CombatActionKind = "disengage"
+	CombatDodge     CombatActionKind = "dodge"
+
+	// CombatActionSurge is a fighter's extra action. It costs nothing itself,
+	// which is exactly what makes it worth tracking.
+	CombatActionSurge CombatActionKind = "action_surge"
+
+	// CombatEscape spends the action breaking free of a grapple or a web.
+	CombatEscape CombatActionKind = "escape"
+
+	// CombatStandUp gets up from prone for half the character's speed. It is
+	// movement, not an action.
+	CombatStandUp CombatActionKind = "stand_up"
+)
+
+// Valid reports whether k is recognised.
+func (k CombatActionKind) Valid() bool {
+	switch k {
+	case CombatDash, CombatDisengage, CombatDodge, CombatActionSurge, CombatEscape, CombatStandUp:
+		return true
+	}
+	return false
 }
 
 // Valid reports whether a is a recognised action.
@@ -102,6 +164,34 @@ type Intent struct {
 	// Interaction is what the player is doing to the thing named in Target,
 	// from the closed list the object itself supports.
 	Interaction InteractionKind `json:"interaction,omitempty"`
+
+	// Maneuver is a special form of attack: off-hand, grapple or shove.
+	Maneuver Maneuver `json:"maneuver,omitempty"`
+
+	// CombatAction is which standard action a combat_action intent takes.
+	CombatAction CombatActionKind `json:"combat_action,omitempty"`
+
+	// StandUp is "I get up and ...": a prone character stands before the
+	// action, in the same sentence. Without it a player who says so still
+	// swings from the floor.
+	StandUp bool `json:"stand_up,omitempty"`
+
+	// Leaving names the creatures whose reach a move takes the character out
+	// of. Declared, because nothing here models where anyone stands -- and it
+	// is what decides who gets an opportunity attack.
+	Leaving []string `json:"leaving,omitempty"`
+
+	// Feet is how far a move goes, when the player says. Zero means they did
+	// not, and the move is allowed without spending a measured budget.
+	Feet int `json:"feet,omitempty"`
+
+	// Cover is how much of the target an obstacle hides, as the player
+	// described it.
+	Cover Cover `json:"cover,omitempty"`
+
+	// AllyBesideTarget is Sneak Attack's second route: another enemy of the
+	// target is within 5 feet of it. Declared, like Cover.
+	AllyBesideTarget bool `json:"ally_beside_target,omitempty"`
 
 	// NPCOutcome is what the party did to the NPC they are talking to, from a
 	// closed list. Disposition is a mechanical value, so "the innkeeper now
@@ -217,6 +307,10 @@ type ActionOptions struct {
 	// offered one closed list for both will eventually confuse them.
 	NPCs []string `json:"npcs"`
 
+	// Allies are the party members a spell can be aimed at. Before this a
+	// spell's target could only be a monster, so a cleric could not heal.
+	Allies []string `json:"allies"`
+
 	// Interactables and Exits are what is in the room. Offered as closed lists
 	// for the same reason weapons are: without them the parser invents
 	// furniture, and nothing can act on furniture that does not exist.
@@ -279,6 +373,7 @@ func (o ActionOptions) Prompt() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Actor: %s\n", o.Actor)
 	fmt.Fprintf(&b, "Targets in play: %s\n", listOrNone(o.Targets))
+	fmt.Fprintf(&b, "Party members (for helpful spells): %s\n", listOrNone(o.Allies))
 	fmt.Fprintf(&b, "People present to talk to: %s\n", listOrNone(o.NPCs))
 	fmt.Fprintf(&b, "Things here to interact with: %s\n", listOrNone(o.Interactables))
 	fmt.Fprintf(&b, "Ways out: %s\n", listOrNone(o.Exits))
@@ -333,6 +428,40 @@ func (i *Intent) Normalise() {
 	if i.Interaction != "" && !i.Interaction.Valid() {
 		i.Interaction = ""
 	}
+
+	// An unrecognised maneuver or cover changes nothing rather than breaking
+	// the turn, the same as an invented advantage reason.
+	i.Maneuver = Maneuver(slug(string(i.Maneuver)))
+	if !i.Maneuver.Valid() {
+		i.Maneuver = ManeuverNone
+	}
+	// A grapple or shove is made with a hand, not a weapon. A weapon named
+	// alongside one is dropped here rather than refused later: Validate has a
+	// value receiver and could not clear it even if it tried.
+	if i.Maneuver == ManeuverGrapple || i.Maneuver == ManeuverShoveProne || i.Maneuver == ManeuverShoveAway {
+		i.Weapon = ""
+	}
+	i.Cover = Cover(slug(string(i.Cover)))
+	if i.Cover == "three-quarters" || i.Cover == "three_quarter" {
+		i.Cover = CoverThreeQuarters
+	}
+	if !i.Cover.Valid() {
+		i.Cover = CoverNone
+	}
+	i.CombatAction = CombatActionKind(slug(string(i.CombatAction)))
+	if i.Feet < 0 {
+		i.Feet = 0
+	}
+	if i.Feet > 1000 {
+		i.Feet = 1000
+	}
+	leaving := i.Leaving[:0]
+	for _, name := range i.Leaving {
+		if trimmed := strings.TrimSpace(name); trimmed != "" {
+			leaving = append(leaving, trimmed)
+		}
+	}
+	i.Leaving = leaving
 
 	i.NPCOutcome = InteractionOutcome(slug(string(i.NPCOutcome)))
 	if !i.NPCOutcome.Valid() {
@@ -411,6 +540,18 @@ func (i Intent) Validate(opts ActionOptions) error {
 		// talking -- but a named one must be someone who is actually here.
 		if i.Target != "" && len(opts.NPCs) > 0 && !containsFold(opts.NPCs, i.Target) {
 			problems = append(problems, fmt.Sprintf("%q is not here to talk to", i.Target))
+		}
+
+	case IntentCombatAction:
+		if !i.CombatAction.Valid() {
+			problems = append(problems, fmt.Sprintf("%q is not dash, disengage, dodge or action_surge", i.CombatAction))
+		}
+
+	case IntentMove:
+		for _, name := range i.Leaving {
+			if len(opts.Targets) > 0 && !containsFold(opts.Targets, name) {
+				problems = append(problems, fmt.Sprintf("%q is not a creature in play", name))
+			}
 		}
 
 	case IntentInteract:

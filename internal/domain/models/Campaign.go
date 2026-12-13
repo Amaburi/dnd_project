@@ -164,9 +164,14 @@ type CombatEncounter struct {
 	NarrativeLog      []NarrativeLogEntry `json:"narrative_log" bson:"narrative_log"`
 	VictoryConditions VictoryConditions   `json:"victory_conditions" bson:"victory_conditions"`
 	Treasure          []string            `json:"treasure" bson:"treasure"`
-	AISummary         EncounterAISummary  `json:"ai_summary" bson:"ai_summary"`
-	CreatedAt         time.Time           `json:"created_at" bson:"created_at"`
-	UpdatedAt         time.Time           `json:"updated_at" bson:"updated_at"`
+
+	// XPAward is what the party was paid for winning this fight. It is the
+	// record that they were paid at all, so ending a finished encounter again
+	// -- by hand, or by a client that asks twice -- pays nothing further.
+	XPAward   *XPAward           `json:"xp_award,omitempty" bson:"xp_award,omitempty"`
+	AISummary EncounterAISummary `json:"ai_summary" bson:"ai_summary"`
+	CreatedAt time.Time          `json:"created_at" bson:"created_at"`
+	UpdatedAt time.Time          `json:"updated_at" bson:"updated_at"`
 }
 
 // CombatantStatus is a combatant's state in the turn order.
@@ -182,6 +187,10 @@ const (
 	CombatantStable      CombatantStatus = "stable"
 	CombatantUnconscious CombatantStatus = "unconscious" // from a spell or effect, not from 0 HP
 	CombatantDead        CombatantStatus = "dead"
+
+	// CombatantFled left the fight. It is out without being down: nobody gets
+	// a free critical on a creature that is no longer there.
+	CombatantFled CombatantStatus = "fled"
 )
 
 // CombatantSource says which collection a combatant's statblock came from,
@@ -201,6 +210,11 @@ type Combatant struct {
 	Type        string          `json:"type" bson:"type"`           // "player", "enemy", "npc"
 	Name        string          `json:"name" bson:"name"`
 
+	// CreatureType is what the creature is -- humanoid, beast, undead -- which
+	// Hold Person and Charm Person ask. Empty means unknown, and is not
+	// refused: an encounter saved before this existed has no types at all.
+	CreatureType string `json:"creature_type,omitempty" bson:"creature_type,omitempty"`
+
 	Initiative         int `json:"initiative" bson:"initiative"`
 	InitiativeModifier int `json:"initiative_modifier" bson:"initiative_modifier"`
 	TurnOrder          int `json:"turn_order" bson:"turn_order"`
@@ -211,6 +225,10 @@ type Combatant struct {
 	Status     CombatantStatus `json:"status" bson:"status"`
 	Conditions []Condition     `json:"conditions" bson:"conditions"`
 	Exhaustion int             `json:"exhaustion,omitempty" bson:"exhaustion,omitempty"`
+
+	// Effects are the reasons behind Conditions and how each ends. A condition
+	// with no effect -- one applied by hand -- simply lasts until removed.
+	Effects []ConditionEffect `json:"effects,omitempty" bson:"effects,omitempty"`
 
 	// Affinities and ConditionImmunities are copied from the statblock or
 	// sheet when the encounter starts, so damage resolution never has to
@@ -235,6 +253,33 @@ type Combatant struct {
 	ReactionUsed      bool `json:"reaction_used" bson:"reaction_used"`
 	MovementRemaining int  `json:"movement_remaining" bson:"movement_remaining"`
 
+	// ExtraActions are actions beyond the one every turn has -- Action Surge.
+	ExtraActions int `json:"extra_actions,omitempty" bson:"extra_actions,omitempty"`
+
+	// AttacksRemaining are Extra Attack's further attacks, riding on an Attack
+	// action already taken. TookAttackAction and LightMeleeAttackItems are what
+	// two-weapon fighting needs to know about that action.
+	AttacksRemaining      int      `json:"attacks_remaining,omitempty" bson:"attacks_remaining,omitempty"`
+	TookAttackAction      bool     `json:"took_attack_action,omitempty" bson:"took_attack_action,omitempty"`
+	LightMeleeAttackItems []string `json:"light_melee_attack_items,omitempty" bson:"light_melee_attack_items,omitempty"`
+
+	ObjectInteractionUsed bool `json:"object_interaction_used,omitempty" bson:"object_interaction_used,omitempty"`
+
+	// Disengaged lasts until the end of the turn; Dodging until the start of
+	// the next one, which is why StartTurn clears both.
+	Disengaged bool `json:"disengaged,omitempty" bson:"disengaged,omitempty"`
+	Dodging    bool `json:"dodging,omitempty" bson:"dodging,omitempty"`
+
+	// Surprised creatures do nothing on their first turn and take no reaction
+	// until it ends. The tracker clears it when that turn passes.
+	Surprised bool `json:"surprised,omitempty" bson:"surprised,omitempty"`
+
+	// SpellCasts and SneakAttackUsedAt are stamped with the turn they happened
+	// on, because "this turn" in 5e is any turn, not only your own.
+	SpellCasts        []SpellCastRecord `json:"spell_casts,omitempty" bson:"spell_casts,omitempty"`
+	SneakAttackUsedAt *TurnStamp        `json:"sneak_attack_used_at,omitempty" bson:"sneak_attack_used_at,omitempty"`
+	ActionSurgeUsedAt *TurnStamp        `json:"action_surge_used_at,omitempty" bson:"action_surge_used_at,omitempty"`
+
 	ConcentratingOn *string    `json:"concentrating_on" bson:"concentrating_on"`
 	DeathSaves      DeathSaves `json:"death_saves" bson:"death_saves"`
 }
@@ -245,7 +290,21 @@ func (c *Combatant) StartTurn() {
 	c.BonusActionUsed = false
 	c.ReactionUsed = false
 	c.MovementRemaining = c.Speed
+
+	c.ExtraActions = 0
+	c.AttacksRemaining = 0
+	c.TookAttackAction = false
+	c.LightMeleeAttackItems = nil
+	c.ObjectInteractionUsed = false
+	c.Disengaged = false
+
+	// Dodge lasts until the start of your next turn, which is now.
+	c.Dodging = false
 }
+
+// IsOut reports whether a combatant is no longer part of the fight, whether by
+// falling or by leaving.
+func (c *Combatant) IsOut() bool { return c.IsDown() || c.Status == CombatantFled }
 
 // AffinityTo reports how this combatant treats a damage type.
 func (c *Combatant) AffinityTo(dt DamageType) DamageAffinity {
@@ -310,6 +369,10 @@ func (c *Combatant) TakeDamage(amount int, dt DamageType, critical bool) int {
 	if dealt <= 0 {
 		return 0
 	}
+
+	// Taking any damage wakes a creature from Hypnotic Pattern. Damage it is
+	// immune to never got this far, which is right: it took none.
+	c.endOnDamage()
 
 	alreadyDown := c.HitPoints.Current == 0
 	overflow := c.HitPoints.ApplyDamage(dealt)

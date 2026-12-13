@@ -172,6 +172,20 @@ type MonsterAction struct {
 	SaveDC      int     `json:"save_dc,omitempty" bson:"save_dc,omitempty"`
 	SaveAbility Ability `json:"save_ability,omitempty" bson:"save_ability,omitempty"`
 
+	// SaveCondition is imposed when a target fails that save. On an attack it
+	// is a rider: the save comes only on a hit, as the wolf's trip does. It
+	// was prose in Description before, and prose is never rolled.
+	SaveCondition Condition `json:"save_condition,omitempty" bson:"save_condition,omitempty"`
+
+	// SaveRepeats is the clause "the target can repeat the saving throw at the
+	// end of each of its turns". Without it a ghoul's paralysis would last the
+	// whole fight; a trip needs no such clause, since standing up ends prone.
+	SaveRepeats bool `json:"save_repeats,omitempty" bson:"save_repeats,omitempty"`
+
+	// GrappleEscapeDC is the other common rider: on a hit the target is
+	// grappled, and escapes with an Athletics or Acrobatics check at this DC.
+	GrappleEscapeDC int `json:"grapple_escape_dc,omitempty" bson:"grapple_escape_dc,omitempty"`
+
 	// Multiattack names the actions this one performs and how often.
 	Multiattack []MultiattackPart `json:"multiattack,omitempty" bson:"multiattack,omitempty"`
 
@@ -399,6 +413,9 @@ func (m *Monster) Validate() error {
 			if a.SaveAbility != "" && !a.SaveAbility.Valid() {
 				problems = append(problems, fmt.Sprintf("action %q has unknown save ability %q", a.Name, a.SaveAbility))
 			}
+			if err := a.ValidateRider(); err != nil {
+				problems = append(problems, strings.TrimPrefix(err.Error(), ErrValidation.Error()+": "))
+			}
 			// A multiattack that names an action the monster does not have
 			// cannot be resolved.
 			for _, part := range a.Multiattack {
@@ -452,6 +469,7 @@ func (m *Monster) ToCombatant(combatantID string) Combatant {
 		SourceType:                   SourceMonster,
 		SourceID:                     m.MonsterID,
 		Type:                         "enemy",
+		CreatureType:                 m.Type,
 		Name:                         m.Name,
 		InitiativeModifier:           m.InitiativeModifier(),
 		HitPoints:                    hp,
