@@ -1,0 +1,676 @@
+[
+  {
+    "id": "ancestry",
+    "path": "src/art/ancestry.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "a7ed1a26e554de19a3f7111d00466b6302fd75800a1d6f339f408df1ca54ddb5",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "grid": [
+      4,
+      4
+    ],
+    "cells": [
+      "Dwarf",
+      "Elf",
+      "Halfling",
+      "Human",
+      "Dragonborn",
+      "Gnome",
+      "Half-Elf",
+      "Half-Orc",
+      "Tiefling",
+      "Aasimar",
+      "Genasi",
+      "Goliath",
+      "Tabaxi",
+      "Firbolg",
+      "spare1",
+      "spare2"
+    ]
+  },
+  {
+    "id": "beasts",
+    "path": "src/art/beasts.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "c1c1c580df77b0d6bfe314367a46eec20a88010543556921b0b1eaa3c22c9caf",
+    "size": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "grid": [
+      2,
+      2
+    ],
+    "cells": [
+      "Lantern Eel",
+      "Solar Lion",
+      "Storm Octopus",
+      "Moon Stag"
+    ]
+  },
+  {
+    "id": "bust0",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust0.webp",
+    "sha256": "39b732d0e3808fa8af655ab4b60b0f8213ece6b25b415dc068f69bd3517134d5",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust1",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust1.webp",
+    "sha256": "a9074c654fe53cd15d8dc4e698a3d77ac6d91c9af7e38f753b72434d2b17fefc",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust10",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust10.webp",
+    "sha256": "7389677708e669eb341979d057642295626388d04820f0801f4e3d7fb0b785be",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust11",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust11.webp",
+    "sha256": "bda21a65f1c7d591f2706db4ece1faf7d5f6a58345bd6e51651497a818be1e15",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust12",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust12.webp",
+    "sha256": "7b9cc994f2cb0f05efc6b3b6ad021205023eede003968662b6110801258bb29a",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust2",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust2.webp",
+    "sha256": "1f5c8eb963cd8cfc6e071a726405914b8c853962893f5cbbcddf4c1fea6ef20a",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust3",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust3.webp",
+    "sha256": "916e4fecbcd207fbe0df70f35ecc9104f56d7fa8063a3bbf00966aa2d8af83f3",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust4",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust4.webp",
+    "sha256": "0e44d2726e213e35fd38fa98b2c6b445fb7a3382ba08524b6cb3ed1b3ed66d0e",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust5",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust5.webp",
+    "sha256": "debd690698d788094b9ef1fe36a2b20aed7c436ccee222045354ff2f941773da",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust6",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust6.webp",
+    "sha256": "148351c766b130120d2f20292aae88f92a22d97a3dc3b9dcfe169a9b0377280f",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust7",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust7.webp",
+    "sha256": "e0f776d9f53913dd7512372dc4d80517c1f5c5f385a10a62734c1996a14fd775",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust8",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust8.webp",
+    "sha256": "9f8eba26d845cd9196981e3aad5d87760b5f3cc7fa088b61232f8508a785010f",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "bust9",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      4
+    ],
+    "path": "src/art/bust9.webp",
+    "sha256": "0f10dd2d4342d7680d62623764bcd4408b7aad795974fe3f39579b614fbb440c",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true
+  },
+  {
+    "id": "camp",
+    "path": "src/art/camp.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "40670d74eef904b5d919b0774ce569a5fd2c3cea8cc2c65c4b15f0b23539d515",
+    "alpha": false,
+    "size": [
+      1672,
+      941
+    ]
+  },
+  {
+    "id": "classes",
+    "path": "src/art/classes.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "6dd2bbfdfa35776e33b9dc13fc8516c6d8f473569882f2a18d84f7bb59f6f0ba",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "grid": [
+      4,
+      4
+    ],
+    "cells": [
+      "Rogue",
+      "Fighter",
+      "Bard",
+      "Barbarian",
+      "Cleric",
+      "Druid",
+      "Monk",
+      "Paladin",
+      "Ranger",
+      "Sorcerer",
+      "Warlock",
+      "Wizard",
+      "potion",
+      "key",
+      "pearl",
+      "lute"
+    ]
+  },
+  {
+    "id": "court",
+    "path": "src/art/court.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "bb8a148e348a8c517665721a50685534f34b4b58824dc9ac0870e560821832e7",
+    "size": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "grid": [
+      2,
+      2
+    ],
+    "cells": [
+      "CrimsonGargoyle",
+      "JewelPeacock",
+      "GlassFalcon",
+      "DawnSentinel"
+    ]
+  },
+  {
+    "id": "gnome",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "grid": [
+      4,
+      2
+    ],
+    "path": "src/art/gnome.webp",
+    "sha256": "5d017f63e5382ee89e0c6fae441ffbe974023324aebd06d347812339379a6262",
+    "size": [
+      1774,
+      887
+    ],
+    "alpha": true
+  },
+  {
+    "id": "grove",
+    "path": "src/art/grove.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "d23fa73615e0f4b2e0be4b4456728a495f0d1098fc35534d9163122597a8796e",
+    "size": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "grid": [
+      2,
+      2
+    ],
+    "cells": [
+      "SporeGiant",
+      "SilverWolf",
+      "RootElder",
+      "MothQueen"
+    ]
+  },
+  {
+    "id": "guardian",
+    "path": "src/art/guardian.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "024afeb32a6db2558de46f622865ae04b998fd2864563564f6d192e2532c404d",
+    "size": [
+      1672,
+      941
+    ],
+    "alpha": false
+  },
+  {
+    "id": "harbor",
+    "path": "src/art/harbor.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "3912070bfff1e6906f55b38471703fc7a2d40adc1072f5ca0e03cf92646ea6dd",
+    "size": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "grid": [
+      2,
+      2
+    ],
+    "cells": [
+      "ThunderAlbatross",
+      "EmberLobster",
+      "GhostWhale",
+      "MistGalleon"
+    ]
+  },
+  {
+    "id": "interiors",
+    "path": "src/art/interiors.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "24eb8b9fb22f2001b5b7f6a273af6d9e4d1b87521cd81f08d7a593e7c1b3585b",
+    "size": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "grid": [
+      2,
+      2
+    ],
+    "cells": [
+      "dungeon",
+      "tavern",
+      "castle",
+      "forest"
+    ]
+  },
+  {
+    "id": "items",
+    "path": "src/art/items.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "76c8349b09056eb8926ea3da811dc0760ae662fa3df2e37b7066010358ab1a87",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": false,
+    "grid": [
+      4,
+      4
+    ],
+    "cells": [
+      "leather",
+      "plate",
+      "emerald",
+      "robe",
+      "boots",
+      "ring",
+      "moon",
+      "bag",
+      "potion",
+      "lantern",
+      "compass",
+      "book",
+      "Vey",
+      "Bram",
+      "Elara",
+      "Thir"
+    ]
+  },
+  {
+    "id": "kael",
+    "path": "src/art/kael.webp",
+    "version": 2,
+    "source": "Generated for Ashwoven",
+    "size": [
+      1774,
+      887
+    ],
+    "alpha": true,
+    "anchor": "bottom center",
+    "sha256": "a52c4f92716d32a0b17bf4f2f72ba8525e90ddfef56fe1aa5b6f162297728915",
+    "grid": [
+      4,
+      2
+    ],
+    "order": "row-major",
+    "expressions": [
+      "neutral",
+      "happy",
+      "angry",
+      "sad",
+      "embarrassed",
+      "injured",
+      "affectionate",
+      "terrified"
+    ]
+  },
+  {
+    "id": "kin",
+    "path": "src/art/kin.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "5dc1c4638cca5eba1f2b6e7c02b4c4bd47db344b7c9cb79c0872aa5ddff53591",
+    "size": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "grid": [
+      4,
+      4
+    ],
+    "cells": [
+      "Dwarf-F",
+      "Elf-M",
+      "Halfling-F",
+      "Human-M",
+      "Dragonborn-F",
+      "Gnome-M",
+      "Half-Elf-M",
+      "Half-Orc-F",
+      "Tiefling-M",
+      "Aasimar-F",
+      "Genasi-M",
+      "Goliath-F",
+      "Tabaxi-F",
+      "Firbolg-F",
+      "Varos",
+      "Ilya"
+    ]
+  },
+  {
+    "id": "lands",
+    "path": "src/art/lands.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "e8a59db0fdb7cc1fd245bd37ad00b55ad74c2686c44fef4cd5a31429d15a181a",
+    "size": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "grid": [
+      2,
+      2
+    ],
+    "cells": [
+      "Menara-Pasang",
+      "Aruna",
+      "Velis",
+      "Namar"
+    ]
+  },
+  {
+    "id": "lyra",
+    "path": "src/art/lyra.webp",
+    "version": 2,
+    "source": "Generated for Ashwoven",
+    "size": [
+      1774,
+      887
+    ],
+    "alpha": true,
+    "anchor": "bottom center",
+    "sha256": "e98755437522255adbf94111ec3a257583760eec05ed79b84b9b3f324bcbdce2",
+    "grid": [
+      4,
+      2
+    ],
+    "order": "row-major",
+    "expressions": [
+      "neutral",
+      "happy",
+      "angry",
+      "sad",
+      "embarrassed",
+      "injured",
+      "affectionate",
+      "terrified"
+    ]
+  },
+  {
+    "id": "map",
+    "path": "src/art/map.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "e71912dfabfba2a2e9c7eebb65ce60dffa3b9820b973efa66c6f93b7e86a777c",
+    "size": [
+      1672,
+      941
+    ],
+    "alpha": false
+  },
+  {
+    "id": "nara",
+    "path": "src/art/nara.webp",
+    "version": 2,
+    "source": "Generated for Ashwoven",
+    "size": [
+      1774,
+      887
+    ],
+    "alpha": true,
+    "anchor": "bottom center",
+    "sha256": "8b0e46e63a46218958e32504089aadac79da1193224d6b3d2a7284b3df1e57ee",
+    "grid": [
+      4,
+      2
+    ],
+    "order": "row-major",
+    "expressions": [
+      "neutral",
+      "happy",
+      "angry",
+      "sad",
+      "embarrassed",
+      "injured",
+      "affectionate",
+      "terrified"
+    ]
+  },
+  {
+    "id": "reef",
+    "path": "src/art/reef.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "458308d9c985d882a023561d5828020827d07a558180d1426d32326a08a77fff",
+    "size": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "grid": [
+      2,
+      2
+    ],
+    "cells": [
+      "WreckHermit",
+      "MoonJelly",
+      "CoralGolem",
+      "TrenchDragon"
+    ]
+  },
+  {
+    "id": "sera",
+    "path": "src/art/sera.webp",
+    "version": 2,
+    "source": "Generated for Ashwoven",
+    "size": [
+      1774,
+      887
+    ],
+    "alpha": true,
+    "anchor": "bottom center",
+    "sha256": "758b3afdfba69eaca117c1aa1b67e7d240e6f1f33a85ac913995fa24f6da57fc",
+    "grid": [
+      4,
+      2
+    ],
+    "order": "row-major",
+    "expressions": [
+      "neutral",
+      "happy",
+      "angry",
+      "sad",
+      "embarrassed",
+      "injured",
+      "affectionate",
+      "terrified"
+    ]
+  },
+  {
+    "id": "tower",
+    "path": "src/art/tower.webp",
+    "version": 1,
+    "source": "Original generated artwork for Ashwoven",
+    "sha256": "15bbeb3610456ee68666c45e853699588c79bf9db01bfc0ae7975bd6b4ec92ae",
+    "alpha": false,
+    "size": [
+      1672,
+      941
+    ]
+  }
+]

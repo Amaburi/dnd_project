@@ -1,0 +1,37 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { decode } from "../src/game.ts";
+import { journey } from "../src/life.ts";
+import { campAction, prices } from "../src/camp.ts";
+import { awaken, stats, play } from "../src/tides.ts";
+import { fresh } from "../src/quests.ts";
+const g = {
+  ...decode(readFileSync("tests/v5.json", "utf8")),
+  ledger: { ...fresh(), coins: 12 },
+};
+test("market constraints, tent, rest and regional prices", () => {
+  assert.equal(campAction(g, "potion"), g);
+  const a = campAction(g, "tent");
+  assert.equal(a.ledger.coins, 0);
+  assert.equal(campAction(a, "food"), a);
+  assert.equal(campAction({ ...a, hp: 1 }, "rest").hp, 12);
+  assert.equal(prices(journey(g, "port2"))[0], 2);
+  const b = campAction(campAction(g, "sellPotion"), "potion");
+  assert.equal(b.ledger.coins, 10);
+});
+test("support consumed once, cannot stack in same season", () => {
+  let a = campAction(g, "kael");
+  assert.equal(campAction(a, "lyra"), a);
+  a = decode(JSON.stringify(awaken(a, 5)));
+  assert.equal(stats(a).shield, stats(g).shield + 1);
+  assert.equal(campAction(a, "sellFood"), a);
+  a = play(a, "flee");
+  assert.equal(campAction(a, "lyra"), a);
+  assert.equal(
+    awaken(campAction(journey(a, "port1"), "lyra"), 11).tides.arena.focus,
+    4,
+  );
+});
+test("reject invalid camp", () =>
+  assert.throws(() => decode(JSON.stringify({ ...g, camp: { food: -1 } }))));
