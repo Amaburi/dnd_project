@@ -61,7 +61,9 @@ func NewOpenAICompatibleClient(config ClientConfig) *OpenAICompatibleClient {
 	if config.Timeout == 0 {
 		config.Timeout = 30 * time.Second
 	}
-	if config.MaxRetries == 0 {
+	if config.DisableRetries {
+		config.MaxRetries = 0
+	} else if config.MaxRetries == 0 {
 		config.MaxRetries = 3
 	}
 

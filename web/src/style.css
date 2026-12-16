@@ -1509,3 +1509,35 @@ section.haven > button,
   display: block;
   color: #9ce1bd;
 }
+.port-council {
+  background: #061e1bc9;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #cdad6c55;
+  border-radius: 0.45rem;
+}
+.port-council small {
+  display: block;
+  line-height: 1.55;
+  color: #aed7c8;
+}
+.port-council > div {
+  margin: 0.5rem 0;
+}
+.port-stats {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.port-stats span {
+  flex: 1;
+  text-align: center;
+  font-size: 0.87rem;
+  background: #193932;
+  padding: 0.45rem 0.25rem;
+  border-radius: 0.3rem;
+}
+.port-stats b {
+  display: block;
+  color: #ffdc9c;
+  font-size: 1rem;
+}

@@ -360,7 +360,7 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 	// The people present are offered to the parser as a closed list, the same
 	// way weapons and spells are: without it the model invents someone the
 	// campaign has never heard of and nothing can remember.
-	npcNames, err := s.presentNPCs(ctx, req)
+	npcNames, roster, err := s.presentNPCs(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -812,7 +812,7 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 			spoken, err := s.narrator.GenerateNPCDialogue(ctx, &ai.NPCDialogueRequest{
 				NPC: npc, SpeakerName: actor.Name,
 				PlayerMessage: req.Input,
-				Context:       sceneWith(req.Scene, recent),
+				Context:       sceneWith(req.Scene, recent) + " " + npc.SocialContext(),
 			})
 			if err != nil {
 				return nil, err
@@ -906,7 +906,20 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 			result.NPC.Endorsed = true
 		}
 	}
-	event.WorldTick, event.WorldChanges, event.WorldAfter = next.Tick, changeset, &next
+	civic := models.CivicTurn{Roster: roster, Contact: result.NPC, Outcome: fact.Outcome, Actor: actor.Name}
+	if parsed.Intent.Action == models.IntentSkillCheck && result.Check != nil && result.Check.Skill == models.SkillPersuasion && result.Check.Succeeded() {
+		civic.Proposal = parsed.Intent.Proposal
+	}
+	civicEvents, heard := next.Govern(civic)
+	if speaker, reaction := next.PublicReaction(roster, result.NPC, heard); speaker != nil {
+		heard = append(heard, speaker)
+		civicEvents = append(civicEvents, reaction)
+	}
+	for _, receiver := range heard {
+		peer := receiver
+		s.stage(func(sc context.Context) error { return s.NPCs.SaveMemory(sc, req.CampaignID, peer) })
+	}
+	event.WorldTick, event.WorldChanges, event.WorldAfter = next.Tick, append(changeset, civicEvents...), &next
 	if err := s.events.CommitTurn(ctx, req.Version, event, s.writes); err != nil {
 		return nil, err
 	}
@@ -1216,14 +1229,14 @@ func (s *Service) consume(ctx context.Context, req *Request, actor *models.Chara
 }
 
 // presentNPCs lists who can be spoken to, for the parser's closed list.
-func (s *Service) presentNPCs(ctx context.Context, req *Request) ([]string, error) {
+func (s *Service) presentNPCs(ctx context.Context, req *Request) ([]string, []*models.NPC, error) {
 	if s.NPCs == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	npcs, err := s.NPCs.GetNPCsByCampaign(ctx, req.CampaignID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	names := make([]string, 0, len(npcs))
 	for _, npc := range npcs {
@@ -1231,7 +1244,7 @@ func (s *Service) presentNPCs(ctx context.Context, req *Request) ([]string, erro
 			names = append(names, npc.Name)
 		}
 	}
-	return names, nil
+	return names, npcs, nil
 }
 
 // findNPC resolves the person being spoken to.

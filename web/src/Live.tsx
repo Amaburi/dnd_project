@@ -239,6 +239,15 @@ export function Live({
           {world.npcs.map((n, i) => (
             <p key={i}>
               {n.name} ({n.disposition}) · {n.memory || "—"}
+              {n.stand && (
+                <small>
+                  {" "}
+                  ·{" "}
+                  {n.stand === "friendly"
+                    ? t("Mendukung", "Supports you")
+                    : t("Mengecam", "Denounces you")}
+                </small>
+              )}
             </p>
           ))}
         </details>

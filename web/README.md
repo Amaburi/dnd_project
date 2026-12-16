@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.1.0
+# Ashwoven · Menara Pasang 1.1.1
 
 Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
 
@@ -129,3 +129,40 @@ Pada campaign baru, coba cari sesuatu di tangga batu atau bicara dengan Lyra. Ha
 GET /api/v1/campaigns/:id/world mengembalikan world dan difficulty. Klien mengirim tick terakhir saat POST actions. Server memeriksa receipt sebelum menolak tick kedaluwarsa dengan 409. Jika sesi atau giliran berubah, cek riwayat dan lupakan permintaan lama yang belum terkonfirmasi sebelum menyusun aksi baru. Jalankan backend dan web dari revisi yang sama.
 
 WorldState.Advance menghitung efek berdasarkan interaksi yang berhasil diproses. CommitTurn menulis status dunia, perubahan NPC, versi campaign dan event dalam transaksi yang sama. Peristiwa buatan operator di luar jalur aksi pemain tidak menjalankan aturan ini. Pengujian otomatis memakai MongoDB replica set sementara, Chromium dan provider simulasi. Beta pemain dan perilaku NPC otonom berada di luar cakupan 1.1.
+
+## Dewan Pelabuhan
+
+Pada 1.1.1, buka Sesi AI → Jejak dunia → Dewan Pelabuhan setelah aksi pertama berhasil dicatat. Campaign baru dari npm run campaign berisi tiga wakil. Untuk Menara Pasang versi lama, pastikan backend baru sudah aktif dan ASH_CAMPAIGN serta DND_API_TOKEN mengarah ke campaign yang benar. Di direktori web jalankan `npm run council` sekali. Perintah ini menambahkan wakil yang belum ada, mempertahankan Lyra lama dan berhenti jika nama sudah dipakai NPC lain. Hindari dua proses pemasangan bersamaan. Dewan mulai bekerja ketika minimal dua kursi terisi. Lakukan build ulang setelah memperbarui source.
+
+| Wakil | Mandat | Dampak kebijakan |
+|---|---|---|
+| Lyra | Bantuan pangan | Kas −2, kelaparan −4, kerusuhan −1, DC Persuasion berkurang 1 |
+| Ranu | Patroli | Kas −2, kerusuhan −4, kelaparan +1, DC Stealth bertambah 2 |
+| Mira | Perdagangan | Kas +3, kerusuhan +2 dan pemasukan tambahan setiap giliran genap |
+
+Sidang pertama berlangsung pada aksi keempat sejak dewan aktif. Sidang berikutnya setiap empat aksi tercatat. Minimal dua suara harus sepakat. Jika buntu, kebijakan lama berakhir dan kerusuhan naik. Wakil dengan mandat yang sesuai memimpin koalisi jika mendukung usul pemenang. Ketika kas kurang dari dua, hanya perdagangan yang bisa dibiayai. Wakil yang mati atau hilang tidak memberikan suara.
+
+Coba “Aku membujuk dewan agar mendukung bantuan pangan.” Model mengklasifikasikan usul, lalu server memeriksa keberhasilan Persuasion. Petisi sukses terakhir memengaruhi penilaian wakil yang bersikap netral atau positif hingga sidang berikutnya. Permintaan pemain tidak menjamin keputusan. Pasangan fraksi yang sering sepakat makin percaya, sedangkan perbedaan pendapat mengurangi kepercayaan. Skor −3 hingga +3 ikut menentukan dukungan pada koalisi petahana.
+
+Di antara sidang, seorang wakil bisa memakai kas untuk bantuan atau patroli, atau mencari pemasukan dengan risiko meningkatnya kerusuhan. Kelaparan dan kerusuhan masing-masing menambah DC Persuasion satu poin ketika mencapai 7. Batas akhir perubahan DC Persuasion tetap ±3.
+
+Kabar interaksi penting dengan wakil dapat mengubah sikap satu rekan dewan. Kabar terakhir disimpan terpisah dari pengalaman langsung, sehingga mendengar kabar tidak dihitung sebagai pertemuan. NPC yang pernah ditemui dapat membela atau mengecam kelompok pada giliran berikutnya sesuai sikapnya. Pernyataan publik mengubah reputasi warga 5 poin dan tidak berulang selama sisi dukungannya sama.
+
+Semua simulasi berjalan saat aksi pemain tercatat. Saat game ditutup tidak ada jam dinding, panggilan model tambahan, atau proses latar. Ini simulasi politik lokal dengan tiga mandat. Perang antarnegara, suksesi kerajaan dan jadwal harian individual belum tersedia.
+
+## Uji provider dari macOS
+
+Perintah ini dijalankan dari root repo dengan Go dan koneksi internet. MongoDB, browser, dan server game tidak diperlukan. Uji menggunakan input fiktif dan tidak mengirim data campaign. Key hanya dibaca dari environment. Hindari memasukkannya ke chat atau menyimpan key dalam source. Perintah berikut untuk zsh bawaan macOS memakai subshell agar key hilang setelah selesai.
+
+```zsh
+(
+  read -rs 'GROQ_API_KEY?Groq API key: ' || exit 1
+  echo
+  export GROQ_API_KEY
+  go run ./cmd/provider-check -live
+)
+```
+
+Flag `-live` mengizinkan hingga dua permintaan berpotensi berbayar tanpa retry otomatis. Default mengikuti model Groq saat pengembangan, llama-3.3-70b-versatile. Jika sudah tidak tersedia, berikan `-model` dengan ID model yang mendukung Chat Completions dan keluaran JSON. Untuk provider lain gunakan `-provider openai -model ID_MODEL` dengan OPENAI_API_KEY atau `-provider deepseek -model ID_MODEL` dengan DEEPSEEK_API_KEY. Perintah ini tidak membaca file .env dan tidak mengubah provider server.
+
+PASS berarti pemetaan aksi skill_check, persuasion, relief benar dan narasi kedua berisi teks. Total token mengikuti laporan provider. Ini pemeriksaan konektivitas dan kontrak dasar. Kualitas prosa, kemampuan mengingat lintas sesi dan biaya aktual memerlukan evaluasi terpisah. Tanpa flag live program berhenti sebelum mengirim permintaan.

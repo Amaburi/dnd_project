@@ -66,9 +66,15 @@ with sync_playwright() as p:
  field.fill('Kutepati janji kepada Lyra')
  click('Kirim aksi')
  s.locator('.world-ledger .report').wait_for(state='detached')
- s.locator('.world-ledger summary').click()
+ s.get_by_text('Dampak & riwayat',exact=True).click()
  s.get_by_text('Laporan dibatalkan',exact=False).first.wait_for()
  state=snapshot()
  assert state['tick']==5 and state['locals']==5 and state['watch']==5 and not state['pending'],state
  assert s.locator('.world-ledger').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
  print('PASS consequences + stale action')
+ s.locator('.port-council summary').click()
+ council=snapshot()['council']
+ assert len(council['votes'])==3 and len(council['pacts'])==3,council
+ s.locator('.port-council').get_by_text('Kabar dari Lyra',exact=False).first.wait_for()
+ assert s.locator('.port-council').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+ print('PASS council, coalition and news')
