@@ -4,36 +4,18 @@ AI-driven D&D 5e campaign manager. Go + Gin + MongoDB Atlas + any OpenAI-compati
 provider (Groq by default).
 Module path: `github.com/dnd-campaign/manager`. Go 1.21.
 
-## Current state — read this first
+## Current state
 
-**The design docs describe far more than the code implements.** `docs/` is ~6,200 lines
-of specification; `internal/` is ~3,400 lines of Go. Phase 1 (MVP foundation) is done;
-Phases 2–5 are not started.
+Start with the README, cmd/server/main.go and internal/api/server.go. The application
+layer wires turn, encounter, memory and story services. The game API requires a
+single trusted operator credential. Keep secrets out of frontend builds.
+Run integration tests against a disposable MongoDB replica set.
 
-| Area | Status |
-|---|---|
-| Config loading, MongoDB client, indexes | Implemented, unit-tested |
-| Campaign + Character models & repositories | Implemented |
-| Campaign + Character + Monster REST CRUD | Implemented, campaign-scoped, cascading delete |
-| AI client, prompt builder, AI service | Implemented, **not wired into the API** |
-| 5e rules vocabulary + derived stats | Implemented in `models`, unit-tested |
-| Classes, subclasses, races, backgrounds, multiclassing | Implemented as tables in `models`, unit-tested |
-| Monster statblocks | Implemented — model, repository, REST CRUD, SRD seed catalogue |
-| Session / StoryEvent / CombatEncounter | **Models only** — no repository, no routes |
-| Dice roller | Implemented (`internal/domain/dice`), seedable |
-| Rules engine (checks, saves, attacks) | Implemented (`internal/domain/rules`) |
-| Combat tracker (turn order, rounds) | **Spec only** (`docs/GAME_ENGINE.md`) — no code |
-| Auth, rate limiting, Docker | **Config/docs only** — no code |
-
-Consequences that bite:
-- `pkg/`, `internal/application/`, `test/`, `cmd/migrator`, `cmd/seed` **do not exist**,
-  though the README, `Makefile` and `docs/PROJECT_STRUCTURE.md` all reference them.
-  `make migrate`, `make seed`, `make test-integration` fail.
-- `docker-compose up` (README) fails — there is no compose file.
-- The README's `export MONGODB_PASSWORD=...` is wrong; the variable is `MONGODB_URI`.
-
-When a doc and the code disagree, **the code is the truth**. Treat `docs/` as the
-intended design, not a description of what exists.
+For player actions, validate campaign scope before inference. Resolve mechanics,
+stage writes on the request-local service, narrate, then commit state and event
+through StoryEventRepository.CommitTurn. Keep provider calls outside transactions.
+Separate new event projections and persistence code from orchestration.
+Check design documents against executable routes and tests.
 
 ## Out of scope — do not reinstate
 
@@ -55,7 +37,7 @@ a measured reason, not because a doc still mentions them:
 make run-dev    # run from source (sources .env first)
 make run        # build ./dnd-campaign-manager, then run it
 make build
-go test ./...   # 206 tests, all offline — no provider is ever called
+go test ./...   # offline — no provider is ever called
 go run ./examples          # one full turn against the stub, free
 go run ./examples -live    # the same prompts, sent for real
 make lint       # golangci-lint (not vendored — install separately)
@@ -139,7 +121,7 @@ JSON API or a browser client can work with.
 **Order is load-bearing** and the comment in `setupMiddleware` says why:
 
 ```
-RequestID → Logger → Recovery → ErrorHandler → CORS → RateLimit → handlers
+RequestID → Logger → Recovery → ErrorHandler → CORS → RateLimit → Operator → CampaignWriter → game handlers
 ```
 
 - `RequestID` first, so everything downstream has one to log. It reuses an inbound

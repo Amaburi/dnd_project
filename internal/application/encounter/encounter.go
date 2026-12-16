@@ -45,7 +45,7 @@ type (
 	// Without this a monster's blow lands in the encounter and evaporates: the
 	// party would heal itself simply by leaving the fight.
 	CharacterStore interface {
-		GetCharacterByCharacterID(ctx context.Context, characterID string) (*models.Character, error)
+		GetCharacterByCharacterID(ctx context.Context, campaignID, characterID string) (*models.Character, error)
 		UpdateVitals(ctx context.Context, campaignID, characterID string, hp models.HitPoints, saves models.DeathSaves) error
 
 		// UpdateExperience writes a character's new experience total: the
@@ -499,7 +499,7 @@ func (s *Service) OpportunityAttack(
 		}
 
 	case models.SourceCharacter:
-		character, err := s.characters.GetCharacterByCharacterID(ctx, reactor.SourceID)
+		character, err := s.characters.GetCharacterByCharacterID(ctx, campaignID, reactor.SourceID)
 		if err != nil {
 			return nil, err
 		}
@@ -663,7 +663,7 @@ func (s *Service) threatenConcentration(
 		return nil
 	}
 
-	character, err := s.characters.GetCharacterByCharacterID(ctx, target.SourceID)
+	character, err := s.characters.GetCharacterByCharacterID(ctx, campaignID, target.SourceID)
 	if err != nil {
 		return err
 	}
@@ -722,7 +722,7 @@ func (s *Service) refresh(ctx context.Context, campaignID string, encounter *mod
 				}
 			}
 		case models.SourceCharacter:
-			character, err := s.characters.GetCharacterByCharacterID(ctx, c.SourceID)
+			character, err := s.characters.GetCharacterByCharacterID(ctx, campaignID, c.SourceID)
 			if err != nil {
 				return err
 			}
@@ -755,6 +755,10 @@ func (s *Service) persistTarget(ctx context.Context, campaignID string, target *
 
 // logTurn appends the turn to the campaign's memory.
 func (s *Service) logTurn(ctx context.Context, encounter *models.CombatEncounter, result *Result) error {
+	// Standalone encounters have no session journal.
+	if encounter.SessionID == "" {
+		return nil
+	}
 	summary := result.SkipReason
 	switch {
 	case len(result.Attacks) > 0:

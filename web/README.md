@@ -1,0 +1,131 @@
+# Ashwoven · Menara Pasang 1.1.0
+
+Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
+
+## Development
+
+Node 24, npm ci, npm test, npm run dev. npm run build menjalankan typecheck dan membuat dist/index.html mandiri. Notices dependensi ada di notices/. Tes browser opsional dari root proyek memakai Python Playwright dengan Chromium setelah build, jalankan python tests/browser.py.
+
+## Uji permainan
+
+Pilih Petualangan baru, beri nama dan pilih kelas. Pilih wajah ras, preset statis kelas, atau delapan ekspresi kustom. Nama awal bisa diganti. Amati pantai untuk menguji idle. Ketik “tanya Lyra”, lalu “buka pintu”. Petunjuk memberi +3 saat membuka dan menurunkan DC lagu. Hadapi penjaga lewat lagu atau uraikan sihirnya. Jika tumbang, istirahat untuk kembali. Jika menang, ke kemah, bicara dengan Kael dan istirahat untuk epilog.
+
+Buku membuka 100 catatan terakhir. Ikon simpan membuka satu slot manual serta autosave. Memuat salinan manual mengganti autosave. Data tersimpan di localStorage browser, terikat origin dan bisa hilang saat pindah file, memakai mode privat atau menghapus data situs. Jangan gunakan untuk kampanye utama.
+
+## Batas tahap pertama
+
+src/game.ts hanya mencocokkan kata kunci tindakan yang tersedia. Angka dan aturan adalah fixture, bukan simulasi Go. Saat terhubung kelak, gunakan adapter tepercaya dan hasil roll dari backend. Jangan taruh token operator di web. src/Die.tsx merender icosahedron dengan proyeksi ortografis, tanpa simulasi fisika. src/art/manifest.json mencatat dua latar dan atlas transparan untuk empat tokoh. Empat atlas baru memuat delapan ekspresi masing-masing. Ras dan latar memengaruhi profil saja. Subkelas hanya referensi. Perjalanan terbuka seusai epilog. Atribut masih contoh. Mode offline dan progres kampanye Go terpisah.
+
+## Migrasi v0.1 dan v0.2
+
+Gunakan profil browser dan origin yang sama. Untuk file lokal, tutup game lalu cadangkan HTML lama di tempat lain. Taruh versi baru dengan nama dan lokasi persis seperti file lama. Dukungan localStorage file lokal bergantung browser. Aplikasi mencoba slot versi sebelumnya jika slot v0.3 kosong. Begitu bisa melanjutkan, gunakan Simpan & muat untuk ekspor JSON. File HTML lama sendiri tidak memuat progres. Impor JSON hanya untuk satu slot dan mengganti autosave setelah konfirmasi.
+
+## Menu pemain
+
+Tekan HP untuk lembar karakter, ransel untuk ramuan, ikon orang untuk party dan wajah untuk galeri. Ramuan memulihkan maksimal 5 HP dan tidak menghidupkan karakter yang tumbang. Kelas menentukan spesialisasi demo dalam tiga kelompok. Katalog berasal dari model Go revisi 30aa271.
+
+## Portrait dan transfer
+
+Untuk pindah dari v0.2–0.8 gunakan Simpan & muat → Ekspor JSON di versi lama, lalu Impor JSON di versi baru. Simpan cadangan sebelum mengganti slot. JSON menyertakan gambar kustom, jadi jaga privasinya.
+
+Unggah delapan PNG atau WebP, masing-masing maksimal 4.000.000 byte, tiap sisi 64–4096 piksel. Gambar diperkecil di browser hingga 384 piksel dan dikompresi. Pilih gambar lebih sederhana jika hasil kompresi masih terlalu besar. Untuk uji tambahan jalankan python tests/portraits.py setelah build.
+
+## Jejak hidup 0.4
+
+Setelah epilog, pilih Jejak hidup. Temani Kael di Aruna atau Lyra di Velis, kembali ke menara dan temui mereka di Aruna untuk menikah. Buka tab Keluarga untuk menunda, adopsi atau kehamilan. Dua perjalanan memajukan dua musim sampai kelahiran Ari. Desa dan relasi memakai cabang lokal tetap. Satu pasangan dan satu anak per save.
+
+Di Namar, melintasi Tirai menyebabkan kematian setelah konfirmasi. Pilih ritual untuk pulang dengan 6 HP. Memutus benang mengunci perjalanan dalam save itu. Salinan lama masih bisa dimuat. Tumbang dalam pertempuran menara tetap bisa dipulihkan lewat istirahat.
+
+## Takhta & sumpah 0.5
+
+Pilih sumber Ras untuk 14 pasang wajah. Human perempuan memakai delapan ekspresi Nara. Versi 0.6 menambahkan ekspresi untuk 27 wajah lain. Sumber Kelas dan Unggah punya tampilan sendiri. Save lama tetap menggunakan portrait semula.
+
+Setelah epilog buka Takhta & sumpah. Kirim gandum di Velis, pilih sumpah di Namar lalu putuskan pemerintahan di Aruna. Dukungan positif membuka pilihan masing-masing. Varos mengubah pemulihan ritual menjadi 4 HP, Ilya 8 HP. Keputusan, ingatan Kael atau Lyra dan kabar politik musiman berasal dari aturan lokal. Untuk mencoba cabang lain buat save manual sebelum memilih. Jalankan python tests/realm.py setelah build dengan Playwright Chromium untuk menguji pilihan wajah dan migrasi v0.4.
+
+## Jelajah 0.6
+
+Saat membuat karakter pilih Ras dan pratinjau ekspresi. Nara tetap Human perempuan. Atlas ilustrasi memiliki sedikit variasi proporsi dan ekspresi. Setelah epilog buka Jelajah untuk menemui empat NPC. Perjalanan memajukan musim. Hadiah masuk ke Tas. Pilihan busana tampil sebagai ikon di lembar karakter dan memengaruhi cek lokal. Portrait tetap sama.
+
+## Sesi AI di komputer sendiri
+
+Gunakan Node 24, backend Go dari branch yang sama, dan MongoDB replica set untuk transaksi. Ikuti petunjuk root README untuk menyiapkan backend dan provider. Jalankan backend serta bridge pada mesin lokal tepercaya. Tetap gunakan loopback. Token operator memberi akses ke semua campaign dan hanya boleh berada di server atau proses bridge.
+
+Dari web/ dengan DND_API_TOKEN yang sama di environment terminal, jalankan npm ci lalu npm run build. Untuk campaign baru jalankan npm run campaign sekali. Perintah ini membuat Menara Pasang, Nara, Lyra, pantai dan menara. Salin ID yang tercetak. Jika setup gagal di tengah jalan, periksa data yang sudah terbentuk sebelum menjalankan ulang. Untuk campaign yang sudah ada cukup gunakan ID dokumen MongoDB miliknya dan pastikan sudah ada karakter.
+
+```sh
+export ASH_CAMPAIGN='ganti_dengan_id_mongo_24_digit_heksadesimal'
+export ASH_PORT=8080
+export ASH_MAX_ACTIONS=50
+npm run live
+```
+
+Buka http://127.0.0.1:4173 kemudian Sesi AI. Mulai sesi bila diperlukan. Coba “Aku menyapa Lyra dan menanyakan arti tiga dentang.” Lanjutkan dengan “Aku berjalan ke utara.” Respons bergantung pada model. Gunakan Cek riwayat untuk menyegarkan status. Mode offline tetap terpisah dan hanya mengirim ringkasan jika dipilih. Panel combat muncul setelah encounter disiapkan di backend.
+
+Batas bridge menghitung percobaan aksi pemain dan monster per proses, termasuk retry. Mulai ulang mereset penghitung. Satu aksi dapat memicu beberapa panggilan provider. Biaya adalah estimasi dari pricing di configs/config.yaml. Gunakan batas provider untuk mengendalikan tagihan. Pengetesan otomatis memakai stub dan server HTTP simulasi tanpa tagihan.
+
+Aksi pemain yang belum pasti disimpan dalam sessionStorage tab sampai dikonfirmasi atau dilupakan. Jangan tutup tab selagi menunggu. Setelah reload status diperiksa tanpa mengirim ulang. Jika masih belum jelas, cek riwayat sebelum retry dengan ID sama. Server mencocokkan payload dan sesi pada event yang sudah tersimpan. Kehilangan respons sebelum commit, klarifikasi tanpa event, dan aksi monster tidak memiliki jaminan pemulihan yang sama. Tab lain dapat melihat progres lewat Cek riwayat.
+
+## Pengujian integrasi
+
+Dari root, jalankan tes berikut setelah build web. Gunakan MongoDB replica set khusus tes, Python Playwright dengan Chromium, Node 24 dan port 4173 kosong. CHROME opsional untuk executable lokal. Pengujian membuat database sementara.
+
+```sh
+ASH_WEB_TEST=1 MONGODB_TEST_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' go test -count=1 -race -tags=integration ./...
+```
+
+## Kontrak dan ingatan 0.7
+
+Setelah epilog pilih Jelajah → Terima tugas → Temui. Kontrak ditentukan oleh musim, lokasi, kepercayaan dan politik saat diterima. Tujuannya tetap jika kamu berlayar ke tempat lain. Satu kontrak aktif per save. Untuk mengganti busana tutup dialog dan buka Tas. Tekan nama titipan di layar utama untuk kembali.
+
+- Serahkan menggunakan d20 melawan DC 12. Bonus dasar +2, kepercayaan positif penerima menambah hingga +5, busana yang cocok +3. Berhasil memberi kedua NPC +1 dan 6 hingga 11 emas. Terlambat memberi 3 emas.
+- Menjual memberi 14 emas. Pengirim kehilangan 2 kepercayaan, penerima kehilangan 1. Nilai kepercayaan dibatasi −5 sampai +5. NPC dengan nilai −2 atau lebih rendah menolak memberi tugas. Bayar 3 emas untuk memperbaiki satu poin di lokasi NPC itu. Ramuan berharga 5 emas dengan batas dua botol.
+- Zirah kulit memberi +1 saat membuka pintu, zirah perak mengurangi balasan penjaga dari 3 ke 2 HP, jubah zamrud memberi +2 pada lagu dan jubah bintang memberi +2 untuk mengurai sihir. Hanya satu efek busana aktif.
+- Kronik memuat 30 pengiriman terakhir. NPC mengingat pengiriman terakhir yang melibatkannya dalam rentang tersebut. Kepercayaan dan emas tetap ada meski catatan lama keluar dari riwayat.
+- Sesi AI dari layar permainan menyediakan Isi dari progres lokal. Periksa konteks sebelum mengirim. Ini menyertakan nama, situasi, lokasi, status keluarga, politik dan aktivitas kontrak tanpa foto. Aksi dikirim sebagai karakter server yang dipilih. Catat di Kronik menyalin hingga 1.600 karakter per respons, maksimum delapan respons. Teks itu ikut diekspor dalam save. Statistik server dan lokal tetap dikelola terpisah.
+
+## Kitab Pasang 0.9
+
+Buka Kitab Pasang di layar permainan untuk melihat 20 monster dan daftar mantra. Ujian baru tersedia setelah epilog Menara Pasang. Pilih wilayah lalu berlayar bila perlu. Bepergian memajukan musim seperti biasa. Simpan sebelum duel jika ingin mengulang dari kondisi semula. HP dan ramuan dibawa dari save lokal. Ketika duel berlangsung menu utama dan simpan tetap tersedia. Keluar melalui Mundur untuk membuka kembali tas dan peta. Mundur mempertahankan HP serta pemakaian ramuan, lalu monster pulih saat ditantang kembali.
+
+- Percik menggunakan d20 dengan DC 11 dan memulihkan satu fokus. Gelombang membutuhkan dua fokus dan menghentikan regenerasi. Nyanyian menghabiskan tiga fokus dan menembus cangkang.
+- Lindung menahan serangan, mengisi dua fokus dan membuat musuh melemah pada giliran berikutnya. Tidak bisa dipakai dua kali berurutan. Pulih menghabiskan dua fokus. Minum ramuan memakan satu giliran.
+- Fokus mulai dari 3 dan maksimum 5. Kelas dengan spesialisasi kunci mendapat bonus Percik, pengurai sihir mendapat bonus Lindung, penyanyi mendapat bonus Nyanyian. Zirah kulit membantu Percik, zirah perak mengurangi balasan, jubah zamrud memperkuat Nyanyian dan jubah bintang memperkuat Gelombang.
+- Setiap monster yang baru ditaklukkan menghasilkan 5 emas. Enam kemenangan pertama atas monster berbeda masing-masing memberi satu poin permanen. Tiga jalur masing-masing bisa ditingkatkan dua kali. Ada enam poin total, tanpa reset. Kekalahan mengembalikanmu dengan 6 HP dan tidak menghancurkan jiwa.
+- Ujian memakai simulasi lokal dengan perilaku musuh berbasis kondisi. Hasil kemenangan dan tingkat penguasaan bisa disertakan dalam konteks Sesi AI. Duel ini tidak mengubah data combat Go.
+
+Uji dengan npm test, npm run build lalu python tests/trial.py dengan Playwright Chromium terpasang. Variabel CHROME opsional untuk path browser.
+
+## Musim persiapan 0.9
+
+Buka Kitab Pasang, pilih wilayah lalu pilih satu dari lima monster. ID 0–3 tetap sama dengan versi sebelumnya sehingga duel dan kemenangan lama tetap terbaca. Hadiah emas berlaku untuk kemenangan baru. Gunakan Lindung untuk melemahkan gerakan khusus berikutnya. Nyanyian menembus Cangkang, Gelombang menghentikan Mekar.
+
+Sesudah epilog, Kronik menampilkan tujuan kontrak, politik dan ujian. Peta menandai penerima kontrak dan memperlihatkan kepercayaan lokal serta jumlah monster yang dikalahkan di tujuan pilihan. Lembar karakter menampilkan bonus tempur dan ekonomi.
+
+Di Kemah & pasar, pilih satu pendamping untuk ujian berikutnya. Kael memperkuat Lindung sebesar satu poin, Lyra menambah satu fokus awal. Bonus terpakai saat masuk duel, termasuk jika kamu mundur. Kamu bisa memilih lagi setelah berganti musim. Makan satu bekal memulihkan 6 HP atau seluruh HP setelah membangun tenda. Bekal dibatasi lima dan ramuan dua. Pedagang menerima keduanya. Harga bekal lebih rendah di Velis, sedangkan harga tenda turun ketika kepercayaan lokal mencapai 2.
+
+Fitur baru berjalan di save lokal. Jalankan python tests/market.py setelah build untuk memeriksa katalog, migrasi v0.8, jual beli, pendamping dan navigasi Kronik.
+
+## 0.9.5
+
+Semua 27 preset ras selain Nara menggunakan ilustrasi transparan hingga bahu. Masing-masing memiliki delapan ekspresi. Nara tetap menjadi Human perempuan. Bentuk wajah dan detail busana dapat sedikit bervariasi antarekspresi. Pemetaan atlas ada di src/portraits.ts. Jalankan python tests/gallery.py untuk melihat seluruh preset netral.
+
+Build mandiri memakai WebP. Slot manual dan otomatis tetap memakai kunci penyimpanan versi 0.9. Browser bisa memisahkan penyimpanan lokal berdasarkan alamat atau nama file. Pertahankan salinan HTML lama dan gunakan alamat yang sama untuk mengakses save lama. Jalankan python tests/benchmark.py path/versi-lama.html dist/index.html untuk membandingkan median lima kali buka menu lokal.
+
+## Jejak Dunia 1.1
+
+Buka **Sesi AI** lalu lihat **Jejak dunia**. Setiap campaign memiliki satu jam giliran, reputasi Warga, reputasi Penjaga dan daftar laporan. Semua karakter dalam campaign berbagi reputasi. Sesi baru melanjutkan keadaan tersebut. Save offline tetap terpisah.
+
+Pada campaign baru, coba cari sesuatu di tangga batu atau bicara dengan Lyra. Hasil bergantung pada interpretasi model dan aturan server. Sebagai contoh, jika ancaman dikenali pada giliran 4, laporan jatuh tempo pada giliran 7. Membantu Lyra atau menepati janji kepadanya sampai akhir giliran 7 bisa mencegah laporan masuk. Membayar lebih saja tidak cukup. Jika laporan masuk, reputasi Penjaga berkurang 15. Laporan yang sudah masuk tidak dibatalkan secara retroaktif.
+
+- Hanya aksi pemain yang berhasil dicatat memajukan waktu. Klarifikasi, penolakan, replay ID yang sama, reload, dan giliran monster tidak memajukan jam dunia.
+- Perubahan sikap NPC yang tercatat memengaruhi Warga. Kedua reputasi dibatasi pada −100 sampai +100. Dampak interaksi ditentukan tabel NPC di server. Diperlukan NPC sungguhan dan hasil interaksi yang dikenal server. Model masih dapat salah menafsirkan tindakan.
+- Insiden dengan dampak −15 atau lebih buruk membuka satu laporan per saksi. Insiden berulang tidak mengulur waktu. Perbaikan memerlukan dampak positif minimal 10 kepada saksi yang sama. Peningkatan sikap minimal 15 dapat memberikan dukungan Penjaga +5 sekali per NPC.
+- Setiap 20 poin Warga atau 15 poin Penjaga menggeser DC Persuasion satu poin ke arah yang menguntungkan atau merugikan. Total pergeseran dibatasi ±3. Penemuan pertama objek atau jalur tersembunyi membuka akses arsip dan menurunkan DC Investigation 2 poin. Keduanya berlaku untuk uji skill biasa, bukan saving throw, serangan, atau pemeriksaan khusus kunci.
+- Riwayat panel menampilkan 16 perubahan terakhir. Nomor panah merujuk giliran penyebab. Detail perubahan tetap melekat pada event MongoDB. Tidak ada panggilan AI tambahan untuk menghitung efek.
+- Campaign lama mulai dari nol saat memakai versi ini. Riwayat lama tidak dihitung ulang. Setup campaign menambahkan objek tersembunyi pada campaign baru saja.
+
+### Kontrak integrasi
+
+GET /api/v1/campaigns/:id/world mengembalikan world dan difficulty. Klien mengirim tick terakhir saat POST actions. Server memeriksa receipt sebelum menolak tick kedaluwarsa dengan 409. Jika sesi atau giliran berubah, cek riwayat dan lupakan permintaan lama yang belum terkonfirmasi sebelum menyusun aksi baru. Jalankan backend dan web dari revisi yang sama.
+
+WorldState.Advance menghitung efek berdasarkan interaksi yang berhasil diproses. CommitTurn menulis status dunia, perubahan NPC, versi campaign dan event dalam transaksi yang sama. Peristiwa buatan operator di luar jalur aksi pemain tidak menjalankan aturan ini. Pengujian otomatis memakai MongoDB replica set sementara, Chromium dan provider simulasi. Beta pemain dan perilaku NPC otonom berada di luar cakupan 1.1.

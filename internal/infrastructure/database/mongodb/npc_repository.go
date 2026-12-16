@@ -161,6 +161,7 @@ func (r *NPCRepository) SaveMemory(ctx context.Context, campaignID string, npc *
 		bson.M{"npc_id": npc.NPCID, "campaign_id": campaignID},
 		bson.M{"$set": bson.M{
 			"disposition": npc.Disposition,
+			"endorsed":    npc.Endorsed,
 			"memories":    npc.Memories,
 			"times_met":   npc.TimesMet,
 			"first_met":   npc.FirstMet,

@@ -18,6 +18,7 @@ import (
 // An NPC who needs to fight links to a Monster statblock through StatblockID
 // rather than carrying combat rules of its own.
 type NPC struct {
+	Endorsed   bool   `bson:"endorsed,omitempty" json:"-"`
 	ID         string `json:"id,omitempty" bson:"_id,omitempty"`
 	NPCID      string `json:"npc_id" bson:"npc_id"`
 	CampaignID string `json:"campaign_id" bson:"campaign_id"`

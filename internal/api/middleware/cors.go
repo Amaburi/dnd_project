@@ -36,7 +36,7 @@ func (c CORSConfig) withDefaults() CORSConfig {
 		}
 	}
 	if len(c.AllowedHeaders) == 0 {
-		c.AllowedHeaders = []string{"Origin", "Content-Type", "Accept", "Authorization", RequestIDHeader}
+		c.AllowedHeaders = []string{"Origin", "Content-Type", "Accept", "Authorization", "Idempotency-Key", RequestIDHeader}
 	}
 	if c.MaxAge == 0 {
 		c.MaxAge = 12 * time.Hour

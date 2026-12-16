@@ -157,7 +157,10 @@ func (f *fight) ally(character *models.Character) *models.Combatant {
 func (s *Service) persistVitals(ctx context.Context, campaignID string, c *models.Character, from *models.Combatant) error {
 	c.CombatStats.HitPoints = from.HitPoints
 	c.CombatStats.DeathSaves = from.DeathSaves
-	return s.characters.UpdateVitals(ctx, campaignID, c.CharacterID, from.HitPoints, from.DeathSaves)
+	s.stage(func(ctx context.Context) error {
+		return s.characters.UpdateVitals(ctx, campaignID, c.CharacterID, from.HitPoints, from.DeathSaves)
+	})
+	return nil
 }
 
 // costOf is what an intent spends in a fight.
@@ -334,20 +337,17 @@ func (f *fight) spend(cost models.ActionCost) error {
 	return err
 }
 
-// commit saves the encounter.
-//
-// It runs straight after the economy is spent and before anything is narrated:
-// damage has already been written to the statblock by then, so a narration
-// failure that also lost the spent action would let the player swing again at
-// a monster that already took the hit.
-func (s *Service) commit(ctx context.Context, req *Request, f *fight) error {
+// Stage the final encounter snapshot alongside the action event.
+func (s *Service) stageEncounter(campaignID string, f *fight) {
 	if f == nil || s.Encounters == nil {
-		return nil
+		return
 	}
 	// A grappler dropped by an opportunity attack mid-move lets go before the
 	// fight is written down.
 	f.encounter.SweepEffects()
-	return s.Encounters.SaveEncounterState(ctx, req.CampaignID, f.encounter)
+	s.stage(func(ctx context.Context) error {
+		return s.Encounters.SaveEncounterState(ctx, campaignID, f.encounter)
+	})
 }
 
 // resolveCombatAction takes Dash, Disengage or Dodge.

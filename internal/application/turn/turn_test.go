@@ -77,7 +77,7 @@ func (f *fakeFights) SaveEncounterState(_ context.Context, _ string, e *models.C
 	return nil
 }
 
-func (f *fakeCharacters) GetCharacterByCharacterID(context.Context, string) (*models.Character, error) {
+func (f *fakeCharacters) GetCharacterByCharacterID(context.Context, string, string) (*models.Character, error) {
 	return f.character, nil
 }
 
@@ -184,7 +184,7 @@ func rapier() models.InventoryItem {
 
 func hero() *models.Character {
 	c := &models.Character{
-		CharacterID: "ch1", Name: "Thistle", Type: models.CharacterPlayer,
+		CampaignID: "camp1", CharacterID: "ch1", Name: "Thistle", Type: models.CharacterPlayer,
 		BasicInfo: models.BasicInfo{
 			Race: models.RaceHalfling, Subrace: "lightfoot",
 			Background: models.BackgroundCriminal,
@@ -1426,6 +1426,9 @@ func TestASuccessfulSearchRevealsWhatItBeats(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TakeAction: %v", err)
 	}
+	if result.Event.WorldAfter == nil || !result.Event.WorldAfter.Archive {
+		t.Fatal("hidden discovery failed to unlock archive")
+	}
 	if len(result.Interaction.Discovered) != 1 {
 		t.Fatalf("found %v, want the flagstone", result.Interaction.Discovered)
 	}
@@ -1917,5 +1920,75 @@ func TestActionSurgeGivesAFighterASecondAttackAction(t *testing.T) {
 	}
 	if !again.NeedsClarification {
 		t.Error("a second Action Surge was allowed")
+	}
+}
+
+func (f *fakeEvents) ActionExists(_ context.Context, campaign, key string) (bool, error) {
+	for _, e := range f.appended {
+		if e.CampaignID == campaign && e.ActionKey == key {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+func (f *fakeEvents) CommitTurn(ctx context.Context, _ int64, event *models.StoryEvent, writes []func(context.Context) error) error {
+	for _, write := range writes {
+		if err := write(ctx); err != nil {
+			return err
+		}
+	}
+	return f.AppendEvent(ctx, event)
+}
+
+const attackInput = `{"action":"attack","target":"Goblin","weapon":"Rapier","confidence":"high"}`
+
+func TestRejectForeignActorBeforeCallingProvider(t *testing.T) {
+	h := newHarness(t, attackInput)
+	h.characters.character.CampaignID = "another"
+	_, err := h.service.TakeAction(context.Background(), request("attack"))
+	if !errors.Is(err, models.ErrNotFound) || h.stub.CallCount() != 0 {
+		t.Fatalf("foreign actor: %v, calls %d", err, h.stub.CallCount())
+	}
+}
+func TestDuplicateMonsterNameRequiresClarification(t *testing.T) {
+	h := newHarness(t, attackInput)
+	other := goblin()
+	other.MonsterID = "other"
+	other.Name = "gObLin"
+	h.monsters.monsters = append(h.monsters.monsters, other)
+	r, err := h.service.TakeAction(context.Background(), request("attack Goblin"))
+	if err != nil || !r.NeedsClarification || len(h.monsters.writes) != 0 || len(h.events.appended) != 0 {
+		t.Fatalf("ambiguous attack: %+v, %v", r, err)
+	}
+}
+
+type brokenNarrator struct{ Narrator }
+
+func (brokenNarrator) NarrateAction(context.Context, *ai.NarrationRequest) (*ai.NarrationResponse, error) {
+	return nil, context.DeadlineExceeded
+}
+
+func TestNarrationFailureDiscardsStagedWrites(t *testing.T) {
+	h := newHarness(t, attackInput)
+	h.service.narrator = brokenNarrator{h.service.narrator}
+	_, err := h.service.TakeAction(context.Background(), request("attack Goblin"))
+	if !errors.Is(err, context.DeadlineExceeded) || len(h.monsters.writes) != 0 || len(h.events.appended) != 0 {
+		t.Fatalf("failed narration: %v, writes %v", err, h.monsters.writes)
+	}
+}
+func TestActionKeyAndUsage(t *testing.T) {
+	h := newHarness(t, attackInput, "The goblin stumbles.")
+	req := request("attack Goblin")
+	req.ActionKey = "key"
+	r, err := h.service.TakeAction(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Event.AIContext.PromptTokens != 200 || r.Event.AIContext.CompletionTokens != 100 {
+		t.Fatalf("usage: %+v", r.Event.AIContext)
+	}
+	_, err = h.service.TakeAction(context.Background(), req)
+	if !errors.Is(err, models.ErrConflict) || len(h.events.appended) != 1 || h.stub.CallCount() != 2 {
+		t.Fatalf("duplicate action: %v", err)
 	}
 }

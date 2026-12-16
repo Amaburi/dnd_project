@@ -51,7 +51,7 @@ func (f *fakeCharacters) UpdateSpellSlots(_ context.Context, _ string, spells mo
 	return nil
 }
 
-func (f *fakeCharacters) GetCharacterByCharacterID(_ context.Context, id string) (*models.Character, error) {
+func (f *fakeCharacters) GetCharacterByCharacterID(_ context.Context, _, id string) (*models.Character, error) {
 	return f.characters[id], nil
 }
 

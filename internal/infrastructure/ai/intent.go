@@ -29,6 +29,8 @@ type IntentResponse struct {
 	Repaired   bool
 	RepairNote string
 
+	Usage Usage
+
 	TokensUsed     int
 	Cost           float64
 	ProcessingTime time.Duration
@@ -86,8 +88,8 @@ func (s *Service) ExtractIntent(ctx context.Context, req *IntentRequest) (*Inten
 	}
 
 	out := &IntentResponse{
-		Intent:         intent,
-		TokensUsed:     resp.Usage.TotalTokens,
+		Intent: intent,
+		Usage:  resp.Usage, TokensUsed: resp.Usage.TotalTokens,
 		Cost:           s.calculateCost(resp.Usage),
 		ProcessingTime: time.Since(startTime),
 	}

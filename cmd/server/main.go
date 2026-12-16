@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -37,6 +38,10 @@ func main() {
 		log.Fatalf("Failed to load configuration: %v", err)
 	}
 
+	token := os.Getenv("DND_API_TOKEN")
+	if len(token) < 32 || strings.ContainsAny(token, " \t\r\n") {
+		logger.Fatal().Msg("Set DND_API_TOKEN to a random secret of at least 32 characters without whitespace")
+	}
 	// Initialize MongoDB client
 	mongoClient, err := mongodb.NewClient(mongodb.Config{
 		URI:            cfg.MongoDB.URI,
@@ -170,13 +175,14 @@ func main() {
 
 	// Create API server
 	server := api.NewServer(api.ServerConfig{
-		Host:         cfg.App.Host,
-		Port:         cfg.App.Port,
-		Debug:        cfg.App.Debug,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
-		IdleTimeout:  60 * time.Second,
-		Logger:       logger,
+		OperatorToken: token,
+		Host:          cfg.App.Host,
+		Port:          cfg.App.Port,
+		Debug:         cfg.App.Debug,
+		ReadTimeout:   15 * time.Second,
+		WriteTimeout:  90 * time.Second,
+		IdleTimeout:   60 * time.Second,
+		Logger:        logger,
 		CORS: middleware.CORSConfig{
 			AllowedOrigins:   cfg.CORS.AllowedOrigins,
 			AllowCredentials: cfg.CORS.AllowCredentials,

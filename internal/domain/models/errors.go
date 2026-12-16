@@ -9,6 +9,7 @@ import (
 // them onto status codes without inspecting error strings. Anything that wraps
 // neither is an unexpected failure and becomes a 500.
 var (
+	ErrConflict = errors.New("state changed or action already processed")
 	// ErrNotFound reports that the addressed document does not exist.
 	ErrNotFound = errors.New("resource not found")
 

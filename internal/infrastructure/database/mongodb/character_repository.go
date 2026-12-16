@@ -61,7 +61,11 @@ func (r *CharacterRepository) CreateCharacter(ctx context.Context, character *mo
 		character.CharacterID = primitive.NewObjectID().Hex()
 	}
 
-	// Set timestamps
+	character.Conditions = emptyIfNil(character.Conditions)
+	if hp := &character.CombatStats.HitPoints; hp.Maximum == 0 && hp.Current == 0 {
+		hp.Maximum = character.ExpectedMaxHitPoints()
+		hp.Current = hp.Maximum
+	}
 	now := time.Now().UTC()
 	character.CreatedAt = now
 	character.UpdatedAt = now
@@ -100,10 +104,10 @@ func (r *CharacterRepository) GetCharacterInCampaign(ctx context.Context, campai
 }
 
 // GetCharacterByCharacterID retrieves a character by character_id field
-func (r *CharacterRepository) GetCharacterByCharacterID(ctx context.Context, characterID string) (*models.Character, error) {
+func (r *CharacterRepository) GetCharacterByCharacterID(ctx context.Context, campaignID, characterID string) (*models.Character, error) {
 	var character models.Character
 	collection := r.client.Database().Collection(string(Characters))
-	err := collection.FindOne(ctx, bson.M{"character_id": characterID}).Decode(&character)
+	err := collection.FindOne(ctx, bson.M{"campaign_id": campaignID, "character_id": characterID}).Decode(&character)
 	if err != nil {
 		if err == mongo.ErrNoDocuments {
 			return nil, nil
@@ -243,6 +247,16 @@ func (r *CharacterRepository) UpdateCharacterHP(ctx context.Context, characterID
 	return nil
 }
 
+// Older character documents may store conditions as null. Normalize in
+// the same atomic update so concurrent changes cannot be overwritten.
+func conditionUpdate(operator string, condition models.Condition) bson.A {
+	existing := bson.M{"$ifNull": bson.A{"$conditions", bson.A{}}}
+	return bson.A{bson.M{"$set": bson.M{
+		"conditions": bson.M{operator: bson.A{existing, bson.A{condition}}},
+		"updated_at": time.Now().UTC(),
+	}}}
+}
+
 // AddCondition applies a 5e condition to a character.
 //
 // Unknown strings are rejected rather than stored: conditions are a closed set
@@ -257,10 +271,7 @@ func (r *CharacterRepository) AddCondition(ctx context.Context, characterID prim
 	result, err := collection.UpdateOne(
 		ctx,
 		bson.M{"_id": characterID},
-		bson.M{
-			"$addToSet": bson.M{"conditions": condition},
-			"$set":      bson.M{"updated_at": time.Now().UTC()},
-		},
+		conditionUpdate("$setUnion", condition),
 	)
 	if err != nil {
 		return fmt.Errorf("failed to add condition: %w", err)
@@ -273,14 +284,14 @@ func (r *CharacterRepository) AddCondition(ctx context.Context, characterID prim
 
 // RemoveCondition clears a condition from a character.
 func (r *CharacterRepository) RemoveCondition(ctx context.Context, characterID primitive.ObjectID, condition models.Condition) error {
+	if !condition.Valid() {
+		return models.Invalid("unknown condition %q", condition)
+	}
 	collection := r.client.Database().Collection(string(Characters))
 	result, err := collection.UpdateOne(
 		ctx,
 		bson.M{"_id": characterID},
-		bson.M{
-			"$pull": bson.M{"conditions": condition},
-			"$set":  bson.M{"updated_at": time.Now().UTC()},
-		},
+		conditionUpdate("$setDifference", condition),
 	)
 	if err != nil {
 		return fmt.Errorf("failed to remove condition: %w", err)
