@@ -9,6 +9,7 @@ import (
 // WorldState is owned by the campaign, not by the current session or narrator.
 // Only committed player turns tick the clock. An old campaign starts at zero.
 type WorldState struct {
+	Council *Council      `json:"council,omitempty" bson:"council,omitempty"`
 	Tick    int64         `json:"tick" bson:"tick"`
 	Locals  int           `json:"locals" bson:"locals"`
 	Watch   int           `json:"watch" bson:"watch"`
@@ -108,9 +109,24 @@ func (w WorldState) Advance(f WorldFact) (WorldState, []WorldChange) {
 
 // Positive values raise difficulty. These apply to ordinary skill checks only.
 func (w WorldState) Difficulty(skill Skill) int {
+	pressure := 0
+	if c := w.Council; c != nil {
+		if c.Hunger >= 7 {
+			pressure++
+		}
+		if c.Unrest >= 7 {
+			pressure++
+		}
+		if c.Enacted == Relief {
+			pressure--
+		}
+		if skill == SkillStealth && c.Enacted == Patrol {
+			return 2
+		}
+	}
 	switch skill {
 	case SkillPersuasion:
-		return max(-3, min(3, -(w.Locals/20)-w.Watch/15))
+		return max(-3, min(3, pressure-(w.Locals/20)-w.Watch/15))
 	case SkillInvestigation:
 		if w.Archive {
 			return -2
@@ -125,6 +141,9 @@ func (w WorldState) Context() string {
 	parts := []string{fmt.Sprintf("World turn %d. Community %+d, watch %+d. Archive access %t.", w.Tick, w.Locals, w.Watch, w.Archive)}
 	for _, r := range w.Pending {
 		parts = append(parts, fmt.Sprintf("Report due on turn %d (%s).", r.Due, r.Cause))
+	}
+	if c := w.Council; c != nil {
+		parts = append(parts, fmt.Sprintf("Council policy %q, petition %q, vote on turn %d. Treasury %d, hunger %d, unrest %d of 10. Only a recorded vote changes policy.", c.Enacted, c.Lobby, c.VoteAt, c.Treasury, c.Hunger, c.Unrest))
 	}
 	return strings.Join(parts, " ")
 }

@@ -18,10 +18,13 @@ import (
 // An NPC who needs to fight links to a Monster statblock through StatblockID
 // rather than carrying combat rules of its own.
 type NPC struct {
-	Endorsed   bool   `bson:"endorsed,omitempty" json:"-"`
-	ID         string `json:"id,omitempty" bson:"_id,omitempty"`
-	NPCID      string `json:"npc_id" bson:"npc_id"`
-	CampaignID string `json:"campaign_id" bson:"campaign_id"`
+	PublicStand NPCAttitude `json:"-" bson:"public_stand,omitempty"`
+	Mandate     Policy      `json:"mandate,omitempty" bson:"mandate,omitempty"`
+	News        *SocialNews `json:"-" bson:"social_news,omitempty"`
+	Endorsed    bool        `bson:"endorsed,omitempty" json:"-"`
+	ID          string      `json:"id,omitempty" bson:"_id,omitempty"`
+	NPCID       string      `json:"npc_id" bson:"npc_id"`
+	CampaignID  string      `json:"campaign_id" bson:"campaign_id"`
 
 	Name     string `json:"name" bson:"name"`
 	Role     string `json:"role,omitempty" bson:"role,omitempty"`
@@ -343,6 +346,9 @@ func (n *NPC) CanConverse() (bool, string) {
 //
 // It is the NPC counterpart of Monster.Validate and ValidateSheet.
 func (n *NPC) Validate() error {
+	if n.Mandate != "" && !n.Mandate.Valid() {
+		return Invalid("invalid council mandate")
+	}
 	var problems []string
 
 	if strings.TrimSpace(n.Name) == "" {

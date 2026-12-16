@@ -78,6 +78,7 @@ Reply with ONE JSON object and nothing else. No prose, no markdown fence, no exp
   "cover": "" | "half" | "three_quarters" | "total",
   "ally_beside_target": false,
   "interaction": "" | "examine" | "search" | "open" | "close" | "unlock" | "move" | "climb" | "pull" | "push" | "read" | "take" | "break" | "listen" | "touch",
+  "proposal": "" | "relief" | "patrol" | "trade",
   "npc_outcome": "" | "helped" | "kept_promise" | "paid_generously" | "saved_life" | "defended_them" | "insulted" | "threatened" | "stole_from" | "broke_promise" | "attacked" | "killed_someone_they_loved",
   "suggested_dc": 5 | 10 | 15 | 20 | 25 | 30,
   "confidence": "high" | "medium" | "low",
@@ -136,6 +137,7 @@ Reply with ONE JSON object and nothing else. No prose, no markdown fence, no exp
   Conditions the engine already knows about (a prone, paralysed, restrained or
   unconscious target; the attacker being poisoned, frightened or blinded) are
   applied automatically. Do NOT name them here; doing so would count them twice.
+- When explicitly lobbying a council for food aid, security patrols or trade, use action skill_check, skill persuasion and proposal relief, patrol or trade respectively. Otherwise leave proposal empty. A request is not an enacted law.
 - "npc_outcome" is only for "talk", and only when the player's words clearly do
   one of those things to the person they are addressing. Leave it "" for an
   ordinary conversation -- most talking changes nothing. You are classifying

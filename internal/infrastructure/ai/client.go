@@ -133,6 +133,7 @@ func (s *ChatStream) Err() error {
 // pointing BaseURL at it and naming a Model it serves. Nothing in this package
 // hardcodes a provider.
 type ClientConfig struct {
+	DisableRetries bool
 	// Provider is a label used in logs and errors only. It never changes
 	// behaviour -- BaseURL decides where requests go.
 	Provider   string

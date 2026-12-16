@@ -141,9 +141,10 @@ func (c Confidence) Valid() bool {
 
 // Intent is a parsed player action.
 type Intent struct {
-	Action IntentAction `json:"action"`
-	Actor  string       `json:"actor,omitempty"`
-	Target string       `json:"target,omitempty"`
+	Proposal Policy       `json:"proposal,omitempty"`
+	Action   IntentAction `json:"action"`
+	Actor    string       `json:"actor,omitempty"`
+	Target   string       `json:"target,omitempty"`
 
 	Skill   Skill   `json:"skill,omitempty"`
 	Ability Ability `json:"ability,omitempty"`

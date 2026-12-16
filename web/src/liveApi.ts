@@ -1,5 +1,18 @@
 export type World = {
   world: {
+    council?: {
+      treasury: number;
+      hunger: number;
+      unrest: number;
+      enacted: string;
+      lobby: string;
+      vote_at: number;
+      votes:
+        { name: string; seat: string; choice: string; reason: string }[] | null;
+      chair: string;
+      deadlock: boolean;
+      pacts: { a: string; b: string; trust: number }[] | null;
+    };
     tick: number;
     locals: number;
     watch: number;
@@ -18,7 +31,7 @@ export type World = {
         }[]
       | null;
   };
-  difficulty: { persuasion: number; investigation: number };
+  difficulty: { stealth: number; persuasion: number; investigation: number };
   campaign: string;
   title: string;
   session?: string;
@@ -33,7 +46,14 @@ export type World = {
     hp?: { current: number; maximum: number };
     items: string[];
   }[];
-  npcs: { name: string; memory?: string; disposition: number }[];
+  npcs: {
+    seat?: string;
+    stand?: string;
+    news?: { tick: number; source: string; outcome: string; impact: number };
+    name: string;
+    memory?: string;
+    disposition: number;
+  }[];
   fight?: {
     phase: string;
     monster: boolean;

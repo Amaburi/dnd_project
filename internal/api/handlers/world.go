@@ -55,7 +55,7 @@ func (h *CampaignHandler) World(c *gin.Context) {
 	}
 	out := gin.H{"campaign": id.Hex(), "title": campaign.Title, "actors": actors, "history": models.NarrativeContext(events), "npcs": []gin.H{}}
 	out["world"] = campaign.World
-	out["difficulty"] = gin.H{"persuasion": campaign.World.Difficulty(models.SkillPersuasion), "investigation": campaign.World.Difficulty(models.SkillInvestigation)}
+	out["difficulty"] = gin.H{"persuasion": campaign.World.Difficulty(models.SkillPersuasion), "stealth": campaign.World.Difficulty(models.SkillStealth), "investigation": campaign.World.Difficulty(models.SkillInvestigation)}
 	if session != nil {
 		out["session"] = session.SessionID
 		out["subtitle"] = session.Title
@@ -95,10 +95,10 @@ func (h *CampaignHandler) World(c *gin.Context) {
 		}
 		npcs := []gin.H{}
 		for _, n := range people {
-			if n.TimesMet == 0 && len(n.Memories) == 0 {
+			if n.TimesMet == 0 && len(n.Memories) == 0 && !n.Seat().Valid() {
 				continue
 			}
-			entry := gin.H{"name": n.Name, "disposition": n.Disposition}
+			entry := gin.H{"stand": n.PublicStand, "seat": n.Seat(), "news": n.News, "name": n.Name, "disposition": n.Disposition}
 			if l := len(n.Memories); l > 0 {
 				entry["memory"] = n.Memories[l-1].Summary
 			}

@@ -124,6 +124,7 @@ func (r *NPCRepository) UpdateNPC(ctx context.Context, campaignID string, npc *m
 		bson.M{"$set": bson.M{
 			"name":         npc.Name,
 			"role":         npc.Role,
+			"mandate":      npc.Mandate,
 			"race":         npc.Race,
 			"location":     npc.Location,
 			"appearance":   npc.Appearance,
@@ -160,13 +161,15 @@ func (r *NPCRepository) SaveMemory(ctx context.Context, campaignID string, npc *
 		ctx,
 		bson.M{"npc_id": npc.NPCID, "campaign_id": campaignID},
 		bson.M{"$set": bson.M{
-			"disposition": npc.Disposition,
-			"endorsed":    npc.Endorsed,
-			"memories":    npc.Memories,
-			"times_met":   npc.TimesMet,
-			"first_met":   npc.FirstMet,
-			"last_seen":   npc.LastSeen,
-			"updated_at":  time.Now().UTC(),
+			"disposition":  npc.Disposition,
+			"endorsed":     npc.Endorsed,
+			"social_news":  npc.News,
+			"public_stand": npc.PublicStand,
+			"memories":     npc.Memories,
+			"times_met":    npc.TimesMet,
+			"first_met":    npc.FirstMet,
+			"last_seen":    npc.LastSeen,
+			"updated_at":   time.Now().UTC(),
 		}},
 	)
 	if err != nil {
