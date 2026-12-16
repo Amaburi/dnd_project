@@ -1426,6 +1426,9 @@ func TestASuccessfulSearchRevealsWhatItBeats(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TakeAction: %v", err)
 	}
+	if result.Event.WorldAfter == nil || !result.Event.WorldAfter.Archive {
+		t.Fatal("hidden discovery failed to unlock archive")
+	}
 	if len(result.Interaction.Discovered) != 1 {
 		t.Fatalf("found %v, want the flagstone", result.Interaction.Discovered)
 	}

@@ -10,6 +10,7 @@ import (
 
 // Campaign represents a D&D campaign
 type Campaign struct {
+	World            WorldState         `bson:"world" json:"-"`
 	TurnVersion      int64              `bson:"turn_version" json:"-"`
 	ID               primitive.ObjectID `json:"id" bson:"_id,omitempty"`
 	CampaignID       string             `json:"campaign_id" bson:"campaign_id"`
@@ -79,6 +80,9 @@ type Coordinates struct {
 
 // StoryEvent represents a narrative event in the campaign
 type StoryEvent struct {
+	WorldAfter       *WorldState        `bson:"-" json:"-"`
+	WorldTick        int64              `bson:"world_tick,omitempty" json:"-"`
+	WorldChanges     []WorldChange      `bson:"world_changes,omitempty" json:"-"`
 	Speaker          string             `bson:"speaker,omitempty" json:"-"`
 	RequestHash      string             `bson:"request_hash,omitempty" json:"-"`
 	ActionKey        string             `bson:"action_key,omitempty" json:"-"`

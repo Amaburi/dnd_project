@@ -1,6 +1,7 @@
 # AI D&D Campaign Manager
 
-Ashwoven 1.0.0-rc.1 includes the [single-player web client and local setup guide](web/README.md#sesi-ai-di-komputer-sendiri). Use this branch for both services. The Go server binds to loopback by default.
+Ashwoven 1.1.0 includes the [single-player web client and local setup guide](web/README.md#sesi-ai-di-komputer-sendiri). Use this branch for both services. The Go server binds to loopback by default.
+The [world ledger](web/README.md#jejak-dunia-11) tracks delayed consequences across sessions.
 
 
 An AI-powered Dungeons & Dragons campaign management system built with Go, MongoDB, and any

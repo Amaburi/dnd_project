@@ -1,4 +1,24 @@
 export type World = {
+  world: {
+    tick: number;
+    locals: number;
+    watch: number;
+    archive: boolean;
+    pending:
+      { name: string; from: number; due: number; cause: string }[] | null;
+    recent:
+      | {
+          tick: number;
+          origin?: number;
+          name?: string;
+          actor: string;
+          kind: string;
+          locals: number;
+          watch: number;
+        }[]
+      | null;
+  };
+  difficulty: { persuasion: number; investigation: number };
   campaign: string;
   title: string;
   session?: string;
@@ -25,6 +45,7 @@ export type World = {
   };
 };
 export type Action = {
+  tick?: number;
   campaign: string;
   character_id: string;
   session_id: string;

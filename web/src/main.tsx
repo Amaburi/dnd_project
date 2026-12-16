@@ -264,7 +264,7 @@ function App() {
           <button onClick={() => B("online")}>
             {tr("Sesi AI", "AI session")}
           </button>
-          <small>Ashwoven · 1.0.0-rc.1</small>
+          <small>Ashwoven · 1.1.0</small>
         </section>
       )}
       {page === "create" && (

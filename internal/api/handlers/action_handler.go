@@ -33,6 +33,7 @@ func NewActionHandler(turns *turn.Service, campaignRepo *mongodb.CampaignReposit
 
 // actionRequest is the body a client posts.
 type actionRequest struct {
+	Tick        *int64 `json:"tick,omitempty"`
 	SessionID   string `json:"session_id" binding:"max=128"`
 	CharacterID string `json:"character_id" binding:"required"`
 	Input       string `json:"input" binding:"required,max=4096"`
@@ -108,13 +109,17 @@ func (h *ActionHandler) action(c *gin.Context, statusOnly bool) {
 			return
 		}
 	}
+	if body.Tick != nil && *body.Tick != campaign.World.Tick {
+		respondRepoError(c, models.ErrConflict)
+		return
+	}
 	// Bound provider retries and leave time for a response before the HTTP write deadline.
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 60*time.Second)
 	defer cancel()
 	result, err := h.turns.TakeAction(ctx, &turn.Request{
 		CampaignID: campaign.CampaignID,
-		Version:    campaign.TurnVersion,
-		ActionKey:  key, ExpectedSession: body.SessionID, RequestHash: fingerprint,
+		Version:    campaign.TurnVersion, World: campaign.World,
+		ActionKey: key, ExpectedSession: body.SessionID, RequestHash: fingerprint,
 		CharacterID: body.CharacterID,
 		Input:       body.Input,
 		Scene:       body.Scene,

@@ -1,3 +1,4 @@
+import { WorldLedger } from "./WorldLedger";
 import { useEffect, useRef, useState } from "react";
 import { Die } from "./Die";
 import {
@@ -34,6 +35,7 @@ export function Live({
     !!world?.session &&
     (!job ||
       (job.session_id === world.session &&
+        (job.tick === undefined || job.tick === world.world.tick) &&
         job.character_id === id &&
         job.campaign === world.campaign));
   const line = [
@@ -73,10 +75,11 @@ export function Live({
         return;
       }
       P(
-        a.session_id !== w.session
+        a.session_id !== w.session ||
+          (a.tick !== undefined && a.tick !== w.world.tick)
           ? t(
-              "Sesi berubah. Aksi lama tidak dikirim.",
-              "Session changed. Previous action blocked.",
+              "Sesi atau giliran berubah. Aksi lama diblokir.",
+              "Session or turn changed. Previous action blocked.",
             )
           : t(
               "Belum ada konfirmasi. Cek riwayat sebelum mencoba lagi.",
@@ -119,6 +122,7 @@ export function Live({
   async function send() {
     if (!valid || !world?.session || !draft.trim()) return;
     const a = job || {
+      tick: world.world.tick,
       campaign: world.campaign,
       session_id: world.session,
       character_id: id,
@@ -227,6 +231,7 @@ export function Live({
           <p>{world.exits?.join(" · ")}</p>
         </article>
       )}
+      {world?.world && <WorldLedger data={world} l={l} />}
       {world?.history && <article>{world.history}</article>}
       {world && world.npcs.length > 0 && (
         <details>

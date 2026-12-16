@@ -54,6 +54,8 @@ func (h *CampaignHandler) World(c *gin.Context) {
 		return
 	}
 	out := gin.H{"campaign": id.Hex(), "title": campaign.Title, "actors": actors, "history": models.NarrativeContext(events), "npcs": []gin.H{}}
+	out["world"] = campaign.World
+	out["difficulty"] = gin.H{"persuasion": campaign.World.Difficulty(models.SkillPersuasion), "investigation": campaign.World.Difficulty(models.SkillInvestigation)}
 	if session != nil {
 		out["session"] = session.SessionID
 		out["subtitle"] = session.Title

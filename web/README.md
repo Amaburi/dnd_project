@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.0.0-rc.1
+# Ashwoven · Menara Pasang 1.1.0
 
 Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
 
@@ -110,3 +110,22 @@ Fitur baru berjalan di save lokal. Jalankan python tests/market.py setelah build
 Semua 27 preset ras selain Nara menggunakan ilustrasi transparan hingga bahu. Masing-masing memiliki delapan ekspresi. Nara tetap menjadi Human perempuan. Bentuk wajah dan detail busana dapat sedikit bervariasi antarekspresi. Pemetaan atlas ada di src/portraits.ts. Jalankan python tests/gallery.py untuk melihat seluruh preset netral.
 
 Build mandiri memakai WebP. Slot manual dan otomatis tetap memakai kunci penyimpanan versi 0.9. Browser bisa memisahkan penyimpanan lokal berdasarkan alamat atau nama file. Pertahankan salinan HTML lama dan gunakan alamat yang sama untuk mengakses save lama. Jalankan python tests/benchmark.py path/versi-lama.html dist/index.html untuk membandingkan median lima kali buka menu lokal.
+
+## Jejak Dunia 1.1
+
+Buka **Sesi AI** lalu lihat **Jejak dunia**. Setiap campaign memiliki satu jam giliran, reputasi Warga, reputasi Penjaga dan daftar laporan. Semua karakter dalam campaign berbagi reputasi. Sesi baru melanjutkan keadaan tersebut. Save offline tetap terpisah.
+
+Pada campaign baru, coba cari sesuatu di tangga batu atau bicara dengan Lyra. Hasil bergantung pada interpretasi model dan aturan server. Sebagai contoh, jika ancaman dikenali pada giliran 4, laporan jatuh tempo pada giliran 7. Membantu Lyra atau menepati janji kepadanya sampai akhir giliran 7 bisa mencegah laporan masuk. Membayar lebih saja tidak cukup. Jika laporan masuk, reputasi Penjaga berkurang 15. Laporan yang sudah masuk tidak dibatalkan secara retroaktif.
+
+- Hanya aksi pemain yang berhasil dicatat memajukan waktu. Klarifikasi, penolakan, replay ID yang sama, reload, dan giliran monster tidak memajukan jam dunia.
+- Perubahan sikap NPC yang tercatat memengaruhi Warga. Kedua reputasi dibatasi pada −100 sampai +100. Dampak interaksi ditentukan tabel NPC di server. Diperlukan NPC sungguhan dan hasil interaksi yang dikenal server. Model masih dapat salah menafsirkan tindakan.
+- Insiden dengan dampak −15 atau lebih buruk membuka satu laporan per saksi. Insiden berulang tidak mengulur waktu. Perbaikan memerlukan dampak positif minimal 10 kepada saksi yang sama. Peningkatan sikap minimal 15 dapat memberikan dukungan Penjaga +5 sekali per NPC.
+- Setiap 20 poin Warga atau 15 poin Penjaga menggeser DC Persuasion satu poin ke arah yang menguntungkan atau merugikan. Total pergeseran dibatasi ±3. Penemuan pertama objek atau jalur tersembunyi membuka akses arsip dan menurunkan DC Investigation 2 poin. Keduanya berlaku untuk uji skill biasa, bukan saving throw, serangan, atau pemeriksaan khusus kunci.
+- Riwayat panel menampilkan 16 perubahan terakhir. Nomor panah merujuk giliran penyebab. Detail perubahan tetap melekat pada event MongoDB. Tidak ada panggilan AI tambahan untuk menghitung efek.
+- Campaign lama mulai dari nol saat memakai versi ini. Riwayat lama tidak dihitung ulang. Setup campaign menambahkan objek tersembunyi pada campaign baru saja.
+
+### Kontrak integrasi
+
+GET /api/v1/campaigns/:id/world mengembalikan world dan difficulty. Klien mengirim tick terakhir saat POST actions. Server memeriksa receipt sebelum menolak tick kedaluwarsa dengan 409. Jika sesi atau giliran berubah, cek riwayat dan lupakan permintaan lama yang belum terkonfirmasi sebelum menyusun aksi baru. Jalankan backend dan web dari revisi yang sama.
+
+WorldState.Advance menghitung efek berdasarkan interaksi yang berhasil diproses. CommitTurn menulis status dunia, perubahan NPC, versi campaign dan event dalam transaksi yang sama. Peristiwa buatan operator di luar jalur aksi pemain tidak menjalankan aturan ini. Pengujian otomatis memakai MongoDB replica set sementara, Chromium dan provider simulasi. Beta pemain dan perilaku NPC otonom berada di luar cakupan 1.1.

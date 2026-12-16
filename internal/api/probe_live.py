@@ -48,6 +48,27 @@ with sync_playwright() as p:
  s.locator('.answer b').get_by_text('Lyra').wait_for()
  s.reload()
  click('Sesi AI')
- s.locator('section.online summary').click()
+ s.get_by_text('Ingatan NPC',exact=True).click()
  s.get_by_text('Lyra (5)',exact=False).wait_for()
  print('PASS location and persisted NPC memory')
+ def snapshot():
+  return s.evaluate("async()=> (await fetch('/world')).json()")['world']
+ assert snapshot()['tick']==3 and snapshot()['locals']==5
+ field.fill('Aku mengancam Lyra')
+ click('Kirim aksi')
+ s.locator('.world-ledger .report').wait_for()
+ assert snapshot()['pending'][0]['due']==7
+ assert s.evaluate("""async body=>(await fetch('/actions',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(body)})).status""",payload)==409
+ assert snapshot()['tick']==4
+ s.reload()
+ click('Sesi AI')
+ s.locator('.world-ledger .report').wait_for()
+ field.fill('Kutepati janji kepada Lyra')
+ click('Kirim aksi')
+ s.locator('.world-ledger .report').wait_for(state='detached')
+ s.locator('.world-ledger summary').click()
+ s.get_by_text('Laporan dibatalkan',exact=False).first.wait_for()
+ state=snapshot()
+ assert state['tick']==5 and state['locals']==5 and state['watch']==5 and not state['pending'],state
+ assert s.locator('.world-ledger').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+ print('PASS consequences + stale action')

@@ -128,7 +128,7 @@ createServer(async (req, res) => {
       await api("/sessions/" + s.id + "/start", {});
       return reply(200);
     }
-    const { input, character_id, scene, session_id } = b;
+    const { input, character_id, scene, session_id, tick } = b;
     if (typeof session_id !== "string" || !session_id) fail(400);
     if (["/monster", "/advance", "/initiative"].includes(path)) {
       if (!/^[a-f0-9]{24}$/.test(b.id) || typeof b.id !== "string") fail(400);
@@ -162,6 +162,7 @@ createServer(async (req, res) => {
     const key = req.headers["idempotency-key"];
     if (
       !/^[a-f0-9-]{36}$/.test(key || "") ||
+      (tick !== undefined && (!Number.isSafeInteger(tick) || tick < 0)) ||
       ![input, character_id, scene].every((v) => typeof v === "string") ||
       !input.trim() ||
       input.length > 4096 ||
@@ -175,7 +176,9 @@ createServer(async (req, res) => {
     }
     return reply(
       200,
-      outcome(await api(path, { input, character_id, scene, session_id }, key)),
+      outcome(
+        await api(path, { input, character_id, scene, session_id, tick }, key),
+      ),
     );
   } catch (e) {
     reply(e.status || 502);

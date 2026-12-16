@@ -179,6 +179,7 @@ func NewService(
 
 // Request is one player action.
 type Request struct {
+	World           models.WorldState
 	Version         int64
 	ActionKey       string
 	ExpectedSession string
@@ -349,6 +350,10 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		return nil, err
 	}
 	recent := remembered.Block()
+	if state := req.World.Context(); state != "" {
+		recent = recent + " " + state
+	}
+	fact := models.WorldFact{Actor: actor.Name}
 
 	result := &Result{Session: session.SessionID}
 
@@ -676,7 +681,7 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		}
 
 	case models.IntentSkillCheck, models.IntentSavingThrow:
-		check := s.resolveCheck(actor, parsed.Intent)
+		check := s.resolveCheck(actor, parsed.Intent, req.World)
 		if parsed.Intent.Action == models.IntentSkillCheck {
 			if err := fight.spend(models.CostAction); err != nil {
 				return nil, err
@@ -803,6 +808,7 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		}
 
 		if npc != nil {
+			fact.Before = npc.Disposition
 			spoken, err := s.narrator.GenerateNPCDialogue(ctx, &ai.NPCDialogueRequest{
 				NPC: npc, SpeakerName: actor.Name,
 				PlayerMessage: req.Input,
@@ -891,6 +897,16 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 	if result.NPC != nil {
 		event.Speaker = result.NPC.Name
 	}
+	fact.NPC = result.NPC
+	fact.Outcome = parsed.Intent.NPCOutcome
+	fact.Discovery = result.Interaction != nil && result.Interaction.Succeeded && len(result.Interaction.Discovered) > 0
+	next, changeset := req.World.Advance(fact)
+	for _, change := range changeset {
+		if change.Kind == "endorsement" && result.NPC != nil {
+			result.NPC.Endorsed = true
+		}
+	}
+	event.WorldTick, event.WorldChanges, event.WorldAfter = next.Tick, changeset, &next
 	if err := s.events.CommitTurn(ctx, req.Version, event, s.writes); err != nil {
 		return nil, err
 	}
@@ -1273,7 +1289,7 @@ func (s *Service) saveSpells(ctx context.Context, req *Request, actor *models.Ch
 }
 
 // resolveCheck runs a skill check or saving throw.
-func (s *Service) resolveCheck(actor *models.Character, intent models.Intent) rules.CheckResult {
+func (s *Service) resolveCheck(actor *models.Character, intent models.Intent, world models.WorldState) rules.CheckResult {
 	dc := intent.SuggestedDC
 	if dc == 0 {
 		dc = models.DifficultyClasses["medium"]
@@ -1292,6 +1308,7 @@ func (s *Service) resolveCheck(actor *models.Character, intent models.Intent) ru
 	}
 
 	if intent.Skill.Valid() {
+		dc = max(1, dc+world.Difficulty(intent.Skill))
 		return s.engine.SkillCheck(actor, intent.Skill, dc, situational)
 	}
 

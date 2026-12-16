@@ -41,7 +41,15 @@ func (r *StoryEventRepository) CommitTurn(ctx context.Context, version int64, ev
 		}
 		defer session.AbortTransaction(sc)
 		filter := revisionFilter(bson.M{"campaign_id": event.CampaignID}, "turn_version", version)
-		res, err := r.client.Database().Collection(string(Campaigns)).UpdateOne(sc, filter, bson.M{"$inc": bson.M{"turn_version": 1}})
+		update := bson.M{"$inc": bson.M{"turn_version": 1}}
+		if next := event.WorldAfter; next != nil {
+			if next.Tick < 1 || next.Tick != event.WorldTick {
+				return models.ErrConflict
+			}
+			filter = revisionFilter(filter, "world.tick", next.Tick-1)
+			update["$set"] = bson.M{"world": next}
+		}
+		res, err := r.client.Database().Collection(string(Campaigns)).UpdateOne(sc, filter, update)
 		if err != nil {
 			var cmd mongo.CommandError
 			if errors.As(err, &cmd) && cmd.HasErrorLabel("TransientTransactionError") {

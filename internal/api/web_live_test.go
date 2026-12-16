@@ -15,7 +15,9 @@ func TestLiveRecovery(t *testing.T) {
 	if os.Getenv("ASH_WEB_TEST") != "1" {
 		t.Skip("set ASH_WEB_TEST=1 after building web")
 	}
-	h := newHarness(t, `{"action":"narrative","confidence":"high"}`, "Lonceng bergetar.", `{"action":"skill_check","skill":"stealth","suggested_dc":15,"confidence":"high"}`, "Ombak surut.", `{"action":"talk","target":"Lyra","npc_outcome":"paid_generously","confidence":"high"}`, "Terima kasih, Nara.")
+	h := newHarness(t, `{"action":"narrative","confidence":"high"}`, "Lonceng bergetar.", `{"action":"skill_check","skill":"stealth","suggested_dc":15,"confidence":"high"}`, "Ombak surut.", `{"action":"talk","target":"Lyra","npc_outcome":"paid_generously","confidence":"high"}`, "Terima kasih, Nara.",
+		`{"action":"talk","target":"Lyra","npc_outcome":"threatened","confidence":"high"}`, "Pergi sekarang.",
+		`{"action":"talk","target":"Lyra","npc_outcome":"kept_promise","confidence":"high"}`, "Kau menepati janji.")
 	srv := httptest.NewServer(h.server.router)
 	defer srv.Close()
 	bridge := exec.Command("node", "bridge.mjs")
@@ -43,7 +45,7 @@ func TestLiveRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.stub.CallCount() != 6 {
+	if h.stub.CallCount() != 10 {
 		t.Fatalf("calls %d", h.stub.CallCount())
 	}
 }

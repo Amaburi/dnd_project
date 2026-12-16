@@ -69,6 +69,21 @@ await create("/" + id + "/locations", {
   name: "Pantai Menara Pasang",
   description: "Tiga dentang terdengar. Lyra berdiri di tangga batu.",
   lighting: "dim",
+  interactables: [
+    {
+      name: "Tangga batu",
+      state: "intact",
+      interactions: ["search", "examine"],
+    },
+    {
+      name: "Segel arsip",
+      hidden: true,
+      discover_dc: 12,
+      state: "intact",
+      interactions: ["examine"],
+      description: "Akses ke arsip penjaga menara.",
+    },
+  ],
   exits: [{ direction: "utara", to_location_id: "ashwoven-tower" }],
 });
 await create("/" + id + "/locations", {

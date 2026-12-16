@@ -1451,3 +1451,61 @@ section.haven > button,
     animation: faceIn 0.26s ease-out;
   }
 }
+
+.world-ledger {
+  border-block: 1px solid #bd9f6180;
+  margin: 1rem 0;
+  padding: 0.85rem 0.6rem;
+  background: linear-gradient(105deg, #113e32a8, transparent);
+}
+.ledger-top,
+.standings {
+  display: flex;
+  gap: 0.7rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ledger-top,
+.world-ledger summary {
+  color: #efce8e;
+}
+.standings > div {
+  flex: 1;
+  min-width: 6rem;
+  margin: 0.65rem 0;
+}
+.standings b {
+  float: right;
+}
+.standings meter {
+  width: 100%;
+  display: block;
+  height: 0.72rem;
+}
+.standings meter::-webkit-meter-optimum-value {
+  background: #66ba99;
+}
+.world-ledger .report {
+  border-left: 2px solid #e5b068;
+  padding: 0.55rem 0.7rem;
+  background: #352a1a88;
+  color: #ffe1b1;
+}
+.world-ledger summary {
+  cursor: pointer;
+  padding: 0.45rem 0;
+}
+.world-ledger ol {
+  max-height: 14rem;
+  overflow: auto;
+  list-style: none;
+  padding: 0;
+}
+.world-ledger li {
+  border-top: 1px solid #bd9f6144;
+  padding: 0.5rem 0;
+}
+.world-ledger li small {
+  display: block;
+  color: #9ce1bd;
+}

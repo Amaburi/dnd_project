@@ -691,19 +691,25 @@ func TestTurnRollsBackAndRejectsStaleState(t *testing.T) {
 	if _, err := sessions.StartSession(ctx(), c.CampaignID, session.ID); err != nil {
 		t.Fatal(err)
 	}
-	event := &models.StoryEvent{CampaignID: c.CampaignID, SessionID: session.SessionID, ActionKey: "unique"}
+	event := &models.StoryEvent{CampaignID: c.CampaignID, SessionID: session.SessionID, ActionKey: "unique", WorldTick: 1, WorldAfter: &models.WorldState{Tick: 1, Locals: 12}}
 	if err := events.CommitTurn(ctx(), 0, event, nil); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := events.ActionExists(ctx(), c.CampaignID, event.ActionKey); !ok || err != nil {
 		t.Fatalf("key lookup %v %v", ok, err)
 	}
+	event.WorldTick = 2
+	event.WorldAfter = &models.WorldState{Tick: 2, Locals: -50}
 	characters := NewCharacterRepository(db)
 	ch := validCharacter(c.CampaignID)
 	writes := []func(context.Context) error{func(sc context.Context) error { return characters.CreateCharacter(sc, ch) }}
 	// A duplicate event fails AFTER the character write.
 	if err := events.CommitTurn(ctx(), 1, event, writes); !errors.Is(err, models.ErrConflict) {
 		t.Fatalf("duplicate: %v", err)
+	}
+	stored, err := campaigns.GetCampaignByID(ctx(), c.ID)
+	if err != nil || stored.World.Tick != 1 || stored.World.Locals != 12 {
+		t.Fatalf("failed transaction mutated world: %+v %v", stored, err)
 	}
 	if ch.ID.IsZero() {
 		t.Fatal("first write never executed")
