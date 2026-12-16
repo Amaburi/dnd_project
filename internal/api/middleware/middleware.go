@@ -70,7 +70,6 @@ func Logger(logger zerolog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		started := time.Now()
 		path := c.Request.URL.Path
-		query := c.Request.URL.RawQuery
 
 		c.Next()
 
@@ -85,7 +84,6 @@ func Logger(logger zerolog.Logger) gin.HandlerFunc {
 			Str("request_id", RequestIDFrom(c)).
 			Str("method", c.Request.Method).
 			Str("path", path).
-			Str("query", query).
 			Int("status", c.Writer.Status()).
 			Dur("took", time.Since(started)).
 			Str("client_ip", c.ClientIP()).

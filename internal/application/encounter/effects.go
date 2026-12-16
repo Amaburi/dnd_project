@@ -81,7 +81,7 @@ func (l *saveLookup) character(id string) *models.Character {
 	if ch, seen := l.characters[id]; seen {
 		return ch
 	}
-	ch, err := l.service.characters.GetCharacterByCharacterID(l.ctx, id)
+	ch, err := l.service.characters.GetCharacterByCharacterID(l.ctx, l.campaignID, id)
 	if err != nil && l.err == nil {
 		l.err = err
 	}
@@ -163,7 +163,7 @@ func (s *Service) holder(ctx context.Context, campaignID string, encounter *mode
 	}
 	switch grappler.SourceType {
 	case models.SourceCharacter:
-		character, err := s.characters.GetCharacterByCharacterID(ctx, grappler.SourceID)
+		character, err := s.characters.GetCharacterByCharacterID(ctx, campaignID, grappler.SourceID)
 		if err != nil || character == nil {
 			return nil, err
 		}
@@ -329,7 +329,7 @@ func (s *Service) payExperience(
 
 	if award.Share > 0 {
 		for _, id := range ids {
-			character, err := s.characters.GetCharacterByCharacterID(ctx, id)
+			character, err := s.characters.GetCharacterByCharacterID(ctx, campaignID, id)
 			if err != nil {
 				return nil, err
 			}
@@ -358,6 +358,10 @@ func (s *Service) payExperience(
 // logExperience writes the payout into the campaign's memory, with who is now
 // owed a level -- which is the part a table actually cares about.
 func (s *Service) logExperience(ctx context.Context, encounter *models.CombatEncounter, award models.XPAward) error {
+	// Standalone encounters have no session journal.
+	if encounter.SessionID == "" {
+		return nil
+	}
 	summary := award.Summary()
 	if len(award.Defeated) > 0 {
 		summary = fmt.Sprintf("%s for defeating %s", summary, strings.Join(award.Defeated, ", "))

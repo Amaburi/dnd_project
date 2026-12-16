@@ -1,10 +1,12 @@
-import { useState, useEffect } from "react";
-type Actor = { name: string; character_id: string };
-async function get(path: string) {
-  const r = await fetch(path, { signal: AbortSignal.timeout(9000) });
-  if (!r.ok) throw Error();
-  return r.json();
-}
+import { useEffect, useRef, useState } from "react";
+import { Die } from "./Die";
+import {
+  pending,
+  request,
+  type Action,
+  type Outcome,
+  type World,
+} from "./liveApi";
 export function Live({
   l,
   summary,
@@ -14,121 +16,292 @@ export function Live({
   summary?: string;
   pin?: (line: string) => void;
 }) {
-  const [saved, mark] = useState(false);
-  const t = (a: string, b: string) => (l ? b : a);
-  const [actors, A] = useState<Actor[]>([]),
+  const t = (id: string, en: string) => (l ? en : id);
+  const [world, W] = useState<World>(),
     [id, I] = useState(""),
-    [title, T] = useState(""),
     [draft, D] = useState(""),
     [scene, S] = useState(""),
-    [log, L] = useState(""),
-    [answer, R] = useState(""),
-    [busy, B] = useState(false),
     [problem, P] = useState(""),
-    [key, K] = useState("");
+    [answer, R] = useState<Outcome>(),
+    [saved, mark] = useState(false),
+    [busy, B] = useState(false),
+    [job, J] = useState<Action | null>(null);
+  const lock = useRef(false);
   const local = location.origin === "http://127.0.0.1:4173";
-  async function refresh() {
-    B(true);
-    try {
-      const [c, s, h] = await Promise.all([
-        get("/characters"),
-        get("/sessions/active"),
-        get("/events/recent"),
-      ]);
-      if (!Array.isArray(c) || !c.length || !s.id) throw Error();
-      A(c);
-      I((old) =>
-        c.some((a) => a.character_id === old) ? old : c[0].character_id,
-      );
-      T(s.title);
-      L(h.context || "");
-      P("");
-    } catch {
-      A([]);
+  const actor = world?.actors.find((a) => a.id === id);
+  const valid =
+    !!actor &&
+    !!world?.session &&
+    (!job ||
+      (job.session_id === world.session &&
+        job.character_id === id &&
+        job.campaign === world.campaign));
+  const line = [
+    answer?.clarification ||
+      answer?.narration ||
+      (answer?.awaiting ? t("Giliran pemain", "Player turn") : ""),
+    answer?.warning,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const roll = answer?.roll;
+  function complete(a: Action, r: Outcome) {
+    pending(a.campaign).clear(a);
+    J(null);
+    R(r);
+    mark(false);
+    D(r.clarification ? a.input : "");
+    P("");
+  }
+  async function sync(check = true) {
+    const w = await request<World>("/world");
+    W(w);
+    const a = pending(w.campaign).read();
+    I(
+      (old) =>
+        a?.character_id ||
+        (w.actors.some((v) => v.id === old) ? old : w.actors[0]?.id || ""),
+    );
+    J(a);
+    if (!a) return;
+    D(a.input);
+    S(a.scene);
+    if (check) {
+      const r = await request<Outcome>("/actions/status", a, a.key);
+      if (r.confirmed) {
+        complete(a, r);
+        return;
+      }
       P(
-        t(
-          "Periksa jembatan lokal, karakter dan sesi aktif.",
-          "Check the bridge, characters and active session.",
-        ),
+        a.session_id !== w.session
+          ? t(
+              "Sesi berubah. Aksi lama tidak dikirim.",
+              "Session changed. Previous action blocked.",
+            )
+          : t(
+              "Belum ada konfirmasi. Cek riwayat sebelum mencoba lagi.",
+              "Unconfirmed. Check history before retrying.",
+            ),
+      );
+    }
+  }
+  async function run(f: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
+    B(true);
+    P("");
+    try {
+      await f();
+    } catch (e) {
+      P(
+        e === 401 || e === 403
+          ? t("Periksa akses bridge.", "Check bridge access.")
+          : e === 429
+            ? t("Batas permintaan tercapai.", "Request limit reached.")
+            : e === 409
+              ? t(
+                  "Status berubah. Cek riwayat.",
+                  "State changed. Refresh history.",
+                )
+              : t(
+                  "Gagal sinkronisasi. Cek server, penyimpanan tab dan riwayat.",
+                  "Sync failed. Check server, tab storage and history.",
+                ),
       );
     } finally {
+      lock.current = false;
       B(false);
     }
   }
   useEffect(() => {
-    if (local) void refresh();
+    if (local) void run(() => sync());
   }, []);
   async function send() {
-    if (!draft.trim() || busy || !id) return;
-    const k = key || crypto.randomUUID();
-    K(k);
-    B(true);
-    P("");
-    R("");
-    mark(false);
-    try {
-      const r = await fetch("/actions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": k },
-        body: JSON.stringify({ input: draft.trim(), scene, character_id: id }),
-        signal: AbortSignal.timeout(70000),
-      });
-      if (!r.ok) throw Error();
-      const data = await r.json();
-      const line = data.needs_clarification
-        ? data.clarification
-        : data.narration;
-      R(
-        [line, data.warning].filter(Boolean).join(" · ") ||
-          t("Periksa riwayat.", "Check history."),
-      );
-      K("");
-      if (!data.needs_clarification) D("");
-    } catch {
-      P(
-        t(
-          "Status aksi belum pasti. Cek riwayat sebelum lanjut.",
-          "Action status unknown. Check history before continuing.",
-        ),
-      );
-    } finally {
-      B(false);
+    if (!valid || !world?.session || !draft.trim()) return;
+    const a = job || {
+      campaign: world.campaign,
+      session_id: world.session,
+      character_id: id,
+      input: draft.trim(),
+      scene,
+      key: crypto.randomUUID(),
+    };
+    const store = pending(a.campaign);
+    if (!job && store.read()) {
+      await sync();
+      return;
     }
+    store.save(a);
+    J(a);
+    R(undefined);
+    let result: Outcome;
+    try {
+      result = await request<Outcome>("/actions", a, a.key);
+    } catch (e) {
+      if (
+        e === 400 ||
+        e === 401 ||
+        e === 403 ||
+        e === 404 ||
+        e === 413 ||
+        e === 429
+      ) {
+        if (!job) {
+          store.clear(a);
+          J(null);
+        }
+        if (e === 400 || e === 404 || e === 413) {
+          P(
+            t(
+              "Aksi ditolak. Periksa input dan sesi.",
+              "Action rejected. Check input and session.",
+            ),
+          );
+          return;
+        }
+        throw e;
+      }
+      await sync();
+      return;
+    }
+    complete(a, result);
+    await sync(false);
   }
   if (!local)
     return (
       <p>
         {t(
-          "Mode ini perlu server lokal. Dari source ZIP jalankan npm run live sesuai README lalu buka",
-          "Start npm run live from the source ZIP as described in README and open",
+          "Jalankan npm run live sesuai README lalu buka",
+          "Run npm run live as described in README, then open",
         )}{" "}
         http://127.0.0.1:4173
       </p>
     );
+  const fight = world?.fight;
+  const turnPath =
+    fight?.phase === "not_started"
+      ? "/initiative"
+      : fight?.monster
+        ? "/monster"
+        : "/advance";
   return (
     <section className="online">
-      <strong>{title}</strong>
-      <p>
+      <strong>
+        {world?.title} {world?.subtitle && " · " + world.subtitle}
+      </strong>
+      <small>
         {t(
-          "Sesi server terpisah dari save lokal. Aksi bisa memakai kuota AI.",
-          "Server progress is separate. Actions may use AI credits.",
-        )}
-      </p>
-      <button disabled={busy} onClick={refresh}>
+          "Progres server terpisah dari save lokal. Aksi memakai kuota AI.",
+          "Server progress is separate. Actions use AI credits.",
+        )}{" "}
+        {world && t("Sisa permintaan ", "Requests left ") + world.remaining}
+      </small>
+      <button disabled={busy} onClick={() => run(() => sync())}>
         {t("Cek riwayat", "Refresh history")}
       </button>
-      {log && <article>{log}</article>}
       <p role="status">{busy ? t("Menunggu…", "Waiting…") : problem}</p>
-      {answer && (
+      {world && !world.session && !job && (
+        <button
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await request("/start", { campaign: world.campaign });
+              await sync();
+            })
+          }
+        >
+          {t("Mulai sesi server", "Start server session")}
+        </button>
+      )}
+      {world && !world.actors.length && (
+        <p>
+          {t(
+            "Buat karakter di campaign server terlebih dahulu.",
+            "Create a character in the server campaign first.",
+          )}
+        </p>
+      )}
+      {world?.scene && (
+        <article>
+          {world.scene}
+          <p>{world.exits?.join(" · ")}</p>
+        </article>
+      )}
+      {world?.history && <article>{world.history}</article>}
+      {world && world.npcs.length > 0 && (
+        <details>
+          <summary>{t("Ingatan NPC", "NPC memories")}</summary>
+          {world.npcs.map((n, i) => (
+            <p key={i}>
+              {n.name} ({n.disposition}) · {n.memory || "—"}
+            </p>
+          ))}
+        </details>
+      )}
+      {fight && world && (
+        <article>
+          {fight.name} · {t("Ronde", "Round")} {fight.round} ·{" "}
+          {fight.actors
+            ?.map((name, i) => (i === fight.turn ? "✦ " + name : name))
+            .join(", ")}
+          <button
+            disabled={
+              busy || !!job || (turnPath === "/monster" && !world.remaining)
+            }
+            onClick={() =>
+              run(async () => {
+                R(undefined);
+                mark(false);
+                try {
+                  R(
+                    await request<Outcome>(turnPath, {
+                      ...fight,
+                      campaign: world.campaign,
+                      session_id: world.session,
+                    }),
+                  );
+                } finally {
+                  await sync();
+                }
+              })
+            }
+          >
+            {turnPath === "/initiative"
+              ? t("Gulir inisiatif", "Roll initiative")
+              : turnPath === "/advance"
+                ? t("Akhiri giliran", "End turn")
+                : t("Proses giliran monster", "Resolve monster turn")}
+          </button>
+        </article>
+      )}
+      {answer && (line || roll || answer.tokens != null) && (
         <article className="answer">
-          <div className="portrait p3" />
-          <b>Sera</b>
-          <p>{answer}</p>
-          {pin && (
+          {line && (
+            <>
+              {!answer.speaker && <div className="portrait p3" />}
+              <b>{answer.speaker || "Sera"}</b>
+              <p>{line}</p>
+            </>
+          )}
+          {roll &&
+            Number.isInteger(roll.natural) &&
+            roll.natural >= 1 &&
+            roll.natural <= 20 && (
+              <div>
+                <Die value={roll.natural} /> D20 · {roll.natural} → {roll.total}
+              </div>
+            )}
+          <small>
+            {answer.tokens != null && answer.tokens + " token "}
+            {answer.cost
+              ? "≈ $" + answer.cost.toFixed(6)
+              : t("· biaya tidak tersedia", "· cost unavailable")}
+          </small>
+          {pin && line && (
             <button
               disabled={saved}
               onClick={() => {
-                pin(answer);
+                pin(line);
                 mark(true);
               }}
             >
@@ -139,25 +312,36 @@ export function Live({
           )}
         </article>
       )}
-      {actors.length > 0 && (
+      {world && (
         <>
           <label>
             {t("Karakter", "Character")}
             <select
-              disabled={busy || !!key}
+              disabled={busy || !!job}
               value={id}
-              onChange={(e) => I(e.target.value)}
+              onChange={(e) => {
+                I(e.target.value);
+                R(undefined);
+                D("");
+                S("");
+              }}
             >
-              {actors.map((a) => (
-                <option value={a.character_id} key={a.character_id}>
+              {world.actors.map((a) => (
+                <option key={a.id} value={a.id}>
                   {a.name}
                 </option>
               ))}
             </select>
           </label>
+          {actor && (
+            <p>
+              {actor.hp && "HP " + actor.hp.current + "/" + actor.hp.maximum} ·{" "}
+              {t("Tas", "Inventory")} · {actor.items.join(", ") || "—"}
+            </p>
+          )}
           {summary && (
             <button
-              disabled={busy || !!key}
+              disabled={busy || !!job}
               onClick={() => S(summary.slice(0, 1024))}
             >
               {t("Isi dari progres lokal", "Use local progress")}
@@ -166,7 +350,7 @@ export function Live({
           <textarea
             rows={3}
             aria-label={t("Konteks", "Context")}
-            disabled={busy || !!key}
+            disabled={busy || !!job}
             maxLength={1024}
             placeholder={t(
               "Situasi saat ini (opsional)",
@@ -176,7 +360,7 @@ export function Live({
             onChange={(e) => S(e.target.value)}
           />
           <textarea
-            disabled={busy || !!key}
+            disabled={busy || !!job}
             maxLength={4096}
             placeholder={t("Tindakan bebas", "Free action")}
             value={draft}
@@ -184,22 +368,26 @@ export function Live({
           />
           <button
             className="primary"
-            disabled={busy || !draft.trim()}
-            onClick={send}
+            disabled={busy || !draft.trim() || !valid || !world.remaining}
+            onClick={() => run(send)}
           >
-            {key
+            {job
               ? t("Coba dengan ID sama", "Retry same ID")
               : t("Kirim aksi", "Send action")}
           </button>
-          {key && !busy && (
+          {job && !busy && (
             <button
-              onClick={() => {
-                K("");
-                D("");
-                P("");
-              }}
+              onClick={() =>
+                run(async () => {
+                  pending(job.campaign).clear(job);
+                  J(null);
+                  D("");
+                  S("");
+                  await sync();
+                })
+              }
             >
-              {t("Tutup permintaan", "Dismiss request")}
+              {t("Lupakan permintaan di tab ini", "Forget request in this tab")}
             </button>
           )}
         </>

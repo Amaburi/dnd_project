@@ -14,6 +14,8 @@ import (
 // underlying driver message.
 func respondRepoError(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, models.ErrConflict):
+		c.JSON(http.StatusConflict, gin.H{"error": models.ErrConflict.Error()})
 	case errors.Is(err, models.ErrValidation):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	case errors.Is(err, models.ErrNotFound):

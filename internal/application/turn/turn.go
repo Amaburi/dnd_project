@@ -8,7 +8,7 @@
 //
 // The order is deliberate and never varies:
 //
-//	parse → resolve → persist → narrate → log
+//	parse → resolve → narrate → commit state and log together
 //
 // Narration comes after resolution because the model must be handed a verdict,
 // not asked for one.
@@ -35,12 +35,8 @@ import (
 type (
 	// CharacterStore reads the acting character and writes back the resources
 	// a turn consumed.
-	//
-	// Spell slots are the only thing a turn currently spends, and writing them
-	// back is not optional: an unsaved slot is a spell the character can cast
-	// for ever.
 	CharacterStore interface {
-		GetCharacterByCharacterID(ctx context.Context, characterID string) (*models.Character, error)
+		GetCharacterByCharacterID(ctx context.Context, campaignID, characterID string) (*models.Character, error)
 		UpdateSpellSlots(ctx context.Context, characterID string, spells models.Spells) error
 
 		// GetCharactersByCampaign is the party a helpful spell can be aimed
@@ -94,7 +90,8 @@ type (
 
 	// EventStore is the campaign's memory.
 	EventStore interface {
-		AppendEvent(ctx context.Context, event *models.StoryEvent) error
+		ActionExists(context.Context, string, string) (bool, error)
+		CommitTurn(context.Context, int64, *models.StoryEvent, []func(context.Context) error) error
 		GetRecentEvents(ctx context.Context, campaignID string, limit int) ([]*models.StoryEvent, error)
 		GetEventsSince(ctx context.Context, campaignID string, since time.Time, limit int) ([]*models.StoryEvent, error)
 	}
@@ -123,6 +120,7 @@ type (
 
 // Service runs a turn.
 type Service struct {
+	writes     []func(context.Context) error
 	characters CharacterStore
 	monsters   MonsterStore
 	sessions   SessionStore
@@ -181,9 +179,13 @@ func NewService(
 
 // Request is one player action.
 type Request struct {
-	CampaignID  string
-	CharacterID string
-	Input       string
+	Version         int64
+	ActionKey       string
+	ExpectedSession string
+	RequestHash     string
+	CampaignID      string
+	CharacterID     string
+	Input           string
 
 	// Style carries the campaign's voice through to the narration.
 	Style ai.NarrationStyle
@@ -271,13 +273,23 @@ type InteractionResult struct {
 }
 
 // TakeAction runs one full turn.
-func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error) {
+// A value receiver isolates the pending writes of concurrent requests.
+func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) {
 	started := time.Now()
 
 	if strings.TrimSpace(req.Input) == "" {
 		return nil, models.Invalid("input is required")
 	}
 
+	if req.ActionKey != "" {
+		exists, err := s.events.ActionExists(ctx, req.CampaignID, req.ActionKey)
+		if err != nil {
+			return nil, err
+		}
+		if exists {
+			return nil, models.ErrConflict
+		}
+	}
 	// A turn needs a session to belong to. Without one there is nowhere to log
 	// what happened, and an unlogged turn is exactly the hole this closes.
 	session, err := s.sessions.GetActiveSession(ctx, req.CampaignID)
@@ -288,11 +300,14 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 		return nil, models.Invalid("no session is in progress; start one before taking actions")
 	}
 
-	actor, err := s.characters.GetCharacterByCharacterID(ctx, req.CharacterID)
+	if req.ExpectedSession != "" && session.SessionID != req.ExpectedSession {
+		return nil, models.ErrConflict
+	}
+	actor, err := s.characters.GetCharacterByCharacterID(ctx, req.CampaignID, req.CharacterID)
 	if err != nil {
 		return nil, err
 	}
-	if actor == nil {
+	if actor == nil || actor.CampaignID != req.CampaignID {
 		return nil, models.NotFound("character")
 	}
 
@@ -368,7 +383,12 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 			continue // nor is a creature that has fled the fight
 		}
 		targets = append(targets, m.Name)
-		byName[strings.ToLower(m.Name)] = m
+		key := strings.ToLower(strings.TrimSpace(m.Name))
+		if _, duplicate := byName[key]; duplicate {
+			byName[key] = nil
+		} else {
+			byName[key] = m
+		}
 	}
 
 	parsed, err := s.narrator.ExtractIntent(ctx, &ai.IntentRequest{
@@ -380,6 +400,9 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 		return nil, err
 	}
 
+	if target, ok := byName[strings.ToLower(strings.TrimSpace(parsed.Intent.Target))]; ok && target == nil {
+		parsed.Intent = parsed.Intent.AsUnclear("Multiple creatures share this name. Give them distinct names before targeting one.")
+	}
 	result.Intent = parsed.Intent
 	result.TokensUsed += parsed.TokensUsed
 	result.Cost += parsed.Cost
@@ -433,7 +456,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 		result.StoodUp = fight != nil
 	}
 
-	// --- resolve, persist, narrate ------------------------------------------
+	// --- resolve, stage writes, narrate ------------------------------------------
 	var (
 		narration *ai.NarrationResponse
 		eventType string
@@ -456,9 +479,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 			if err := fight.spendAttack(actor, parsed.Intent, models.InventoryItem{}, nil); err != nil {
 				return nil, err
 			}
-			if err := s.commit(ctx, req, fight); err != nil {
-				return nil, err
-			}
+			s.stageEncounter(req.CampaignID, fight)
 			result.Contest = contest
 			eventType = "combat_action"
 			changes = models.GameStateChanges{CharactersInvolved: []string{actor.Name, target.Name}}
@@ -482,9 +503,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 		if err := fight.spendAttack(actor, parsed.Intent, weapon, attack); err != nil {
 			return nil, err
 		}
-		if err := s.commit(ctx, req, fight); err != nil {
-			return nil, err
-		}
+		s.stageEncounter(req.CampaignID, fight)
 		result.Attack = attack
 		eventType = "combat_action"
 		changes = attackChanges(attack, target)
@@ -514,9 +533,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 			if err := fight.spendCast(*spell); err != nil {
 				return nil, err
 			}
-			if err := s.commit(ctx, req, fight); err != nil {
-				return nil, err
-			}
+			s.stageEncounter(req.CampaignID, fight)
 		}
 
 		// A utility spell has no roll for the engine to make. The slot is
@@ -536,9 +553,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 			if err != nil {
 				return nil, err
 			}
-			narration = &ai.NarrationResponse{
-				Text: prose.Narrative, TokensUsed: prose.TokensUsed, Cost: prose.Cost,
-			}
+			narration = fromNarrative(prose)
 			break
 		}
 
@@ -566,9 +581,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 		if err := fight.spend(models.CostAction); err != nil {
 			return nil, err
 		}
-		if err := s.commit(ctx, req, fight); err != nil {
-			return nil, err
-		}
+		s.stageEncounter(req.CampaignID, fight)
 		result.ItemUse = use
 		eventType = "combat_action"
 
@@ -590,7 +603,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 				return nil, proseErr
 			}
 			eventType = "narrative"
-			narration = &ai.NarrationResponse{Text: prose.Narrative, TokensUsed: prose.TokensUsed, Cost: prose.Cost}
+			narration = fromNarrative(prose)
 			break
 		}
 
@@ -629,9 +642,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 			if err != nil {
 				return nil, err
 			}
-			narration = &ai.NarrationResponse{
-				Text: prose.Narrative, TokensUsed: prose.TokensUsed, Cost: prose.Cost,
-			}
+			narration = fromNarrative(prose)
 			break
 		}
 
@@ -658,9 +669,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 			if proseErr != nil {
 				return nil, proseErr
 			}
-			narration = &ai.NarrationResponse{
-				Text: prose.Narrative, TokensUsed: prose.TokensUsed, Cost: prose.Cost,
-			}
+			narration = fromNarrative(prose)
 		}
 		if err != nil {
 			return nil, err
@@ -672,9 +681,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 			if err := fight.spend(models.CostAction); err != nil {
 				return nil, err
 			}
-			if err := s.commit(ctx, req, fight); err != nil {
-				return nil, err
-			}
+			s.stageEncounter(req.CampaignID, fight)
 		}
 		result.Check = &check
 		eventType = "dice_roll"
@@ -698,9 +705,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 				result.Elapsed = time.Since(started)
 				return result, nil
 			}
-			if err := s.commit(ctx, req, fight); err != nil {
-				return nil, err
-			}
+			s.stageEncounter(req.CampaignID, fight)
 			result.Escape = escape
 			result.CombatAction, result.Spent = models.CombatEscape, models.CostAction
 			eventType = "combat_action"
@@ -717,18 +722,16 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 
 		spent, refusal := s.resolveCombatAction(actor, parsed.Intent, fight)
 		if refusal == "" && parsed.Intent.CombatAction == models.CombatActionSurge && fight != nil {
-			if err := s.characters.UpdateFeatures(ctx, actor.CharacterID, actor.FeaturesAndAbilities); err != nil {
-				return nil, err
-			}
+			s.stage(func(ctx context.Context) error {
+				return s.characters.UpdateFeatures(ctx, actor.CharacterID, actor.FeaturesAndAbilities)
+			})
 		}
 		if refusal != "" {
 			result.NeedsClarification, result.Clarification = true, refusal
 			result.Elapsed = time.Since(started)
 			return result, nil
 		}
-		if err := s.commit(ctx, req, fight); err != nil {
-			return nil, err
-		}
+		s.stageEncounter(req.CampaignID, fight)
 		result.CombatAction, result.Spent = parsed.Intent.CombatAction, spent
 		eventType = "combat_action"
 
@@ -745,7 +748,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 		if err != nil {
 			return nil, err
 		}
-		narration = &ai.NarrationResponse{Text: prose.Narrative, TokensUsed: prose.TokensUsed, Cost: prose.Cost}
+		narration = fromNarrative(prose)
 
 	case models.IntentMove:
 		attacks, refusal, err := s.resolveMove(ctx, req, actor, parsed.Intent, fight, byName)
@@ -757,9 +760,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 			result.Elapsed = time.Since(started)
 			return result, nil
 		}
-		if err := s.commit(ctx, req, fight); err != nil {
-			return nil, err
-		}
+		s.stageEncounter(req.CampaignID, fight)
 		result.OpportunityAttacks = attacks
 		eventType = "exploration"
 		if len(attacks) > 0 {
@@ -785,7 +786,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 		if err != nil {
 			return nil, err
 		}
-		narration = &ai.NarrationResponse{Text: prose.Narrative, TokensUsed: prose.TokensUsed, Cost: prose.Cost}
+		narration = fromNarrative(prose)
 
 	case models.IntentTalk:
 		// Talking to a named NPC is a conversation with someone who remembers
@@ -811,7 +812,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 				return nil, err
 			}
 			narration = &ai.NarrationResponse{
-				Text: spoken.Dialogue, TokensUsed: spoken.TokensUsed, Cost: spoken.Cost,
+				Text: spoken.Dialogue, Usage: spoken.Usage, TokensUsed: spoken.TokensUsed, Cost: spoken.Cost,
 			}
 			eventType = "dialogue"
 
@@ -845,10 +846,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 		if err != nil {
 			return nil, err
 		}
-		narration = &ai.NarrationResponse{
-			Text: prose.Narrative, TokensUsed: prose.TokensUsed,
-			Cost: prose.Cost, ProcessingTime: prose.ProcessingTime,
-		}
+		narration = fromNarrative(prose)
 	}
 
 	result.Narration = strings.TrimSpace(narration.Text)
@@ -861,6 +859,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 
 	// --- log ---------------------------------------------------------------
 	event := &models.StoryEvent{
+		ActionKey: req.ActionKey, RequestHash: req.RequestHash,
 		CampaignID: req.CampaignID,
 		SessionID:  session.SessionID,
 		EventType:  eventType,
@@ -871,9 +870,9 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 			Target:      parsed.Intent.Target,
 		},
 		AIContext: models.AIContextInfo{
-			// Split across the two calls this turn made.
-			PromptTokens:     parsed.TokensUsed,
-			CompletionTokens: narration.TokensUsed,
+			// Sum each usage dimension across both calls.
+			PromptTokens:     parsed.Usage.PromptTokens + narration.Usage.PromptTokens,
+			CompletionTokens: parsed.Usage.CompletionTokens + narration.Usage.CompletionTokens,
 			Temperature:      ai.GetTemperature("action_narration"),
 		},
 		Narrative: models.NarrativeInfo{
@@ -889,7 +888,10 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 		Timestamp: time.Now().UTC(),
 	}
 
-	if err := s.events.AppendEvent(ctx, event); err != nil {
+	if result.NPC != nil {
+		event.Speaker = result.NPC.Name
+	}
+	if err := s.events.CommitTurn(ctx, req.Version, event, s.writes); err != nil {
 		return nil, err
 	}
 	result.Event = event
@@ -899,7 +901,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 	// worse than one oversized prompt next time.
 	if remembered.Dropped > 0 && s.Compactor != nil {
 		if _, err := s.Compactor.Compact(ctx, req.CampaignID); err != nil {
-			result.Warning = fmt.Sprintf("history could not be summarised: %v", err)
+			result.Warning = "history could not be summarised"
 		}
 	}
 
@@ -907,11 +909,7 @@ func (s *Service) TakeAction(ctx context.Context, req *Request) (*Result, error)
 	return result, nil
 }
 
-// resolveAttack runs an attack and writes the target's new hit points back.
-//
-// Damage that is not persisted is damage that did not happen, and a monster
-// healing to full between turns is the most obvious way for the log and the
-// game state to disagree.
+// resolveAttack stages the new hit points for the event transaction.
 func (s *Service) resolveAttack(
 	ctx context.Context,
 	req *Request,
@@ -947,9 +945,7 @@ func (s *Service) resolveAttack(
 	}
 
 	monster.HitPoints = target.HitPoints
-	if err := s.monsters.UpdateHitPoints(ctx, req.CampaignID, monster.MonsterID, monster.HitPoints); err != nil {
-		return nil, nil, models.InventoryItem{}, err
-	}
+	s.stageMonster(req.CampaignID, monster)
 
 	return &attack, monster, weapon, nil
 }
@@ -1090,9 +1086,7 @@ func (s *Service) resolveCast(
 	if monster != nil {
 		targetID = monster.MonsterID
 		monster.HitPoints = target.HitPoints
-		if err := s.monsters.UpdateHitPoints(ctx, req.CampaignID, monster.MonsterID, monster.HitPoints); err != nil {
-			return nil, "", "", err
-		}
+		s.stageMonster(req.CampaignID, monster)
 	} else {
 		targetID = ally.CharacterID
 		if err := s.persistVitals(ctx, req.CampaignID, ally, target); err != nil {
@@ -1118,9 +1112,7 @@ func (s *Service) resolveCast(
 		}
 	}
 
-	// The slot is gone whether or not the spell landed, so it is written back
-	// before anything else can fail. Concentration rides along in the same
-	// document.
+	// Stage the slot and concentration together even when a resolved spell misses.
 	if slotLevel > 0 || def.Concentration {
 		if err := s.saveSpells(ctx, req, actor); err != nil {
 			return nil, "", "", err
@@ -1201,7 +1193,10 @@ func (s *Service) consume(ctx context.Context, req *Request, actor *models.Chara
 	if err := actor.ConsumeItem(item.ItemID); err != nil {
 		return err
 	}
-	return s.characters.UpdateInventory(ctx, req.CharacterID, actor.Inventory)
+	s.stage(func(ctx context.Context) error {
+		return s.characters.UpdateInventory(ctx, req.CharacterID, actor.Inventory)
+	})
+	return nil
 }
 
 // presentNPCs lists who can be spoken to, for the parser's closed list.
@@ -1265,12 +1260,16 @@ func (s *Service) rememberConversation(
 			Outcome: intent.NPCOutcome,
 		})
 	}
-	return s.NPCs.SaveMemory(ctx, req.CampaignID, npc)
+	s.stage(func(ctx context.Context) error { return s.NPCs.SaveMemory(ctx, req.CampaignID, npc) })
+	return nil
 }
 
 // saveSpells persists the caster's slots.
 func (s *Service) saveSpells(ctx context.Context, req *Request, actor *models.Character) error {
-	return s.characters.UpdateSpellSlots(ctx, req.CharacterID, actor.Spells)
+	s.stage(func(ctx context.Context) error {
+		return s.characters.UpdateSpellSlots(ctx, req.CharacterID, actor.Spells)
+	})
+	return nil
 }
 
 // resolveCheck runs a skill check or saving throw.
@@ -1319,128 +1318,6 @@ func weaponFor(actor *models.Character, name string) (models.InventoryItem, erro
 		return actor.Equipment.Weapons[0], nil
 	}
 	return models.InventoryItem{}, models.Invalid("%s has no weapon to attack with", actor.Name)
-}
-
-// engineVerdict is the engine's own sentence, stored beside the prose so a
-// later reader can see what actually happened rather than only how it was told.
-func engineVerdict(r *Result) string {
-	verdict := ""
-	switch {
-	case r.Attack != nil:
-		verdict = r.Attack.Summary()
-	case r.Escape != nil:
-		verdict = r.Escape.Summary()
-	case r.ItemUse != nil:
-		verdict = r.ItemUse.Summary()
-	case r.Check != nil:
-		verdict = r.Check.Summary()
-	}
-	if r.StoodUp {
-		verdict = strings.TrimSuffix("gets up; "+verdict, "; ")
-	}
-	for _, e := range r.EffectsEnded {
-		verdict = strings.TrimPrefix(verdict+"; "+e.Summary(), "; ")
-	}
-	return verdict
-}
-
-func checkDice(check rules.CheckResult) *models.DiceResults {
-	return &models.DiceResults{
-		RollType: string(check.Kind),
-		Skill:    check.Skill,
-		Ability:  check.Ability,
-		Roll:     check.Roll,
-		DC:       check.DC,
-		Outcome:  string(check.Outcome),
-	}
-}
-
-func attackDice(attack rules.AttackResult) *models.DiceResults {
-	return &models.DiceResults{
-		RollType: "attack",
-		Roll:     attack.Roll,
-		DC:       attack.TargetAC,
-		Outcome:  string(attack.Outcome),
-	}
-}
-
-func attackChanges(attack *rules.AttackResult, target *models.Monster) models.GameStateChanges {
-	changes := models.GameStateChanges{
-		CharactersInvolved: []string{attack.Attacker, attack.Target},
-	}
-	if attack.Damage != nil && attack.Damage.Dealt > 0 {
-		changes.HPChanges = []models.HPChange{{
-			CharacterID: target.MonsterID,
-			Amount:      -attack.Damage.Dealt,
-			NewHP:       target.HitPoints.Current,
-		}}
-	}
-	return changes
-}
-
-// actionRefusal reports why the character may not do what they just tried,
-// or "" if they may.
-//
-// The three capabilities are kept apart because 5e keeps them apart: an
-// incapacitated character can still speak, a grappled one can still swing, and
-// a saving throw is not an action at all -- an unconscious creature still makes
-// them, and that is the whole of a dying character's turn.
-func actionRefusal(actor *models.Character, action models.IntentAction) string {
-	var (
-		allowed bool
-		reason  string
-	)
-
-	switch action {
-	case models.IntentSavingThrow, models.IntentUnclear:
-		return ""
-	case models.IntentTalk:
-		allowed, reason = actor.CanSpeak()
-	case models.IntentMove:
-		allowed, reason = actor.CanMove()
-	default:
-		allowed, reason = actor.CanAct()
-	}
-
-	if allowed {
-		return ""
-	}
-	return reason
-}
-
-func castChanges(cast *rules.CastResult, targetID string) models.GameStateChanges {
-	changes := models.GameStateChanges{
-		CharactersInvolved: []string{cast.Caster, cast.Target},
-	}
-	if cast.Damage != nil && cast.Damage.Dealt > 0 {
-		changes.HPChanges = []models.HPChange{{
-			CharacterID: targetID,
-			Amount:      -cast.Damage.Dealt,
-			NewHP:       cast.TargetHP.Current,
-		}}
-	}
-	if cast.Healing > 0 {
-		changes.HPChanges = append(changes.HPChanges, models.HPChange{
-			CharacterID: targetID,
-			Amount:      cast.Healing,
-			NewHP:       cast.TargetHP.Current,
-		})
-	}
-	if cast.ConditionApplied {
-		changes.ConditionsApplied = []models.Condition{cast.Condition}
-	}
-	return changes
-}
-
-func narrativeEventType(action models.IntentAction) string {
-	switch action {
-	case models.IntentTalk:
-		return "dialogue"
-	case models.IntentMove:
-		return "exploration"
-	default:
-		return "narrative"
-	}
 }
 
 func situationFrom(session *models.Session, recent string) string {
@@ -1631,7 +1508,8 @@ func (s *Service) saveLocation(ctx context.Context, req *Request, location *mode
 	if s.Places == nil {
 		return nil
 	}
-	return s.Places.SaveLocation(ctx, req.CampaignID, location)
+	s.stage(func(ctx context.Context) error { return s.Places.SaveLocation(ctx, req.CampaignID, location) })
+	return nil
 }
 
 // interactionFacts adds what was found to the check's own facts.
@@ -1663,4 +1541,22 @@ func capitalise(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+func fromNarrative(prose *ai.NarrativeResponse) *ai.NarrationResponse {
+	return &ai.NarrationResponse{
+		Text: prose.Narrative, Usage: prose.Usage, TokensUsed: prose.TokensUsed,
+		Cost: prose.Cost, ProcessingTime: prose.ProcessingTime,
+	}
+}
+
+// Receipt is a read-only check. No parsing, dice or provider calls.
+func (s *Service) Receipt(ctx context.Context, campaign, key string) (*models.StoryEvent, error) {
+	store, ok := s.events.(interface {
+		ActionReceipt(context.Context, string, string) (*models.StoryEvent, error)
+	})
+	if !ok {
+		return nil, errors.New("receipt store unavailable")
+	}
+	return store.ActionReceipt(ctx, campaign, key)
 }

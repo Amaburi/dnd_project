@@ -1,5 +1,8 @@
 # AI D&D Campaign Manager
 
+Ashwoven 1.0.0-rc.1 includes the [single-player web client and local setup guide](web/README.md#sesi-ai-di-komputer-sendiri). Use this branch for both services. The Go server binds to loopback by default.
+
+
 An AI-powered Dungeons & Dragons campaign management system built with Go, MongoDB, and any
 OpenAI-compatible AI provider (Groq by default).
 
@@ -31,15 +34,15 @@ OpenAI-compatible AI provider (Groq by default).
 ### Prerequisites
 
 - Go 1.21+
-- MongoDB 7.0+
+- MongoDB 7.0+ with transactions (Atlas or replica set)
 - An API key for an OpenAI-compatible provider ([Groq](https://console.groq.com/keys) by default)
 
 ### Installation
 
 1. **Clone the repository**
    ```bash
-   git clone <repository-url>
-   cd dnd-project
+   git clone https://github.com/Amaburi/dnd_project.git
+   cd dnd_project
    ```
 
 2. **Install dependencies**
@@ -59,13 +62,39 @@ OpenAI-compatible AI provider (Groq by default).
    because `configs/config.yaml` refers to these as `${VAR}` placeholders.
    ```bash
    cp .env.example .env
-   # MONGODB_URI, GROQ_API_KEY
+   # Fill in MONGODB_URI and GROQ_API_KEY. Generate the operator secret once.
+   printf 'DND_API_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env
+   chmod 600 .env
    ```
 
 5. **Run the server**
    ```bash
    make run
    ```
+
+## Operator access and player actions
+
+For an existing installation, add a random `DND_API_TOKEN` to the existing environment.
+Startup requires at least 32 characters without whitespace. Keep this value on a trusted server.
+All game routes require `Authorization: Bearer <DND_API_TOKEN>`. Only `GET /health`
+is public. Use TLS outside localhost. The operator controls every campaign.
+Keep the service private until individual accounts and player permissions are implemented.
+A browser build must never include the operator secret. Use a trusted backend that checks
+the player and campaign before forwarding a permitted action.
+
+- Use one API instance. Simultaneous writes to a campaign return HTTP 409 on that instance.
+  Encounter saves and player turns also check stored versions. Do not rely on those checks
+  to coordinate unrelated endpoints on multiple instances.
+- Send a fresh UUID as `Idempotency-Key` on each new `POST /api/v1/campaigns/:id/actions`.
+  This optional header enables deduplication while the campaign retains the event.
+  Reuse the same key after an uncertain response. A duplicate, busy campaign or stale
+  version returns 409. Refresh state and recent events before deciding what to do next.
+  Clarifications leave the key unused. Requests without a key have no replay protection.
+- The player action commits its state and event after narration in one MongoDB transaction.
+  Standalone MongoDB cannot execute this operation. AI charges are outside the transaction.
+  Sessionless encounters have no story journal. Enrol characters via the combatants endpoint.
+- The API limits bodies to 1 MiB and player input to 4096 characters. Behind a proxy,
+  rate limits use the direct peer address until trusted proxy addresses are configured.
 
 ## Project Structure
 
@@ -305,7 +334,7 @@ These roll nothing. The answers are exact, computed by convolution rather than s
 make test              # offline: no database, no AI provider, nothing skipped
 make demo              # one full turn against a stub, free
 
-# Integration tests need a MongoDB. No Docker required -- point it anywhere.
+# Use a disposable replica set with permission to create and drop test databases.
 MONGODB_TEST_URI=mongodb://localhost:27017 make test-integration
 MONGODB_TEST_URI=mongodb://localhost:27017 make coverage-all
 ```

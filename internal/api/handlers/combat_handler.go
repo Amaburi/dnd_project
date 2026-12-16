@@ -116,9 +116,19 @@ func (h *CombatHandler) CreateEncounter(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if len(encounter.Combatants) > 0 {
+		badRequest(c, "add combatants through the campaign combatants endpoint")
+		return
+	}
 	encounter.CampaignID = campaignID
 
-	if session, err := h.sessions.GetActiveSession(c.Request.Context(), campaignID); err == nil && session != nil {
+	session, err := h.sessions.GetActiveSession(c.Request.Context(), campaignID)
+	if err != nil {
+		respondRepoError(c, err)
+		return
+	}
+	encounter.SessionID = ""
+	if session != nil {
 		encounter.SessionID = session.SessionID
 	}
 
@@ -205,7 +215,7 @@ func (h *CombatHandler) AddCombatant(c *gin.Context) {
 
 	switch {
 	case body.CharacterID != "":
-		character, err := h.characters.GetCharacterByCharacterID(ctx, body.CharacterID)
+		character, err := h.characters.GetCharacterByCharacterID(ctx, campaignID, body.CharacterID)
 		if err != nil {
 			respondRepoError(c, err)
 			return

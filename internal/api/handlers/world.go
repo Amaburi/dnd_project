@@ -1,0 +1,108 @@
+package handlers
+
+import (
+	"fmt"
+	"github.com/dnd-campaign/manager/internal/domain/models"
+	"github.com/dnd-campaign/manager/internal/infrastructure/database/mongodb"
+	"github.com/gin-gonic/gin"
+	"go.mongodb.org/mongo-driver/bson/primitive"
+)
+
+// World returns the player-facing fields in one rate-limited request.
+func (h *CampaignHandler) World(c *gin.Context) {
+	ctx := c.Request.Context()
+	id, err := primitive.ObjectIDFromHex(c.Param("id"))
+	if err != nil {
+		c.Status(400)
+		return
+	}
+	campaign, err := h.campaignRepo.GetCampaignByID(ctx, id)
+	if err != nil {
+		respondRepoError(c, err)
+		return
+	}
+	if campaign == nil {
+		c.Status(404)
+		return
+	}
+	key := campaign.CampaignID
+	party, err := h.characterRepo.SearchCharacters(ctx, key, "")
+	if err != nil {
+		respondRepoError(c, err)
+		return
+	}
+	actors := []gin.H{}
+	for _, a := range party {
+		items := []string{}
+		for _, i := range a.Inventory {
+			label := i.Name
+			if i.Quantity > 1 {
+				label = fmt.Sprintf("%s × %d", i.Name, i.Quantity)
+			}
+			items = append(items, label)
+		}
+		actors = append(actors, gin.H{"name": a.Name, "id": a.CharacterID, "hp": a.CombatStats.HitPoints, "items": items})
+	}
+	session, err := h.sessionRepo.GetActiveSession(ctx, key)
+	if err != nil {
+		respondRepoError(c, err)
+		return
+	}
+	events, err := h.eventRepo.GetRecentEvents(ctx, key, mongodb.DefaultRecentEvents)
+	if err != nil {
+		respondRepoError(c, err)
+		return
+	}
+	out := gin.H{"campaign": id.Hex(), "title": campaign.Title, "actors": actors, "history": models.NarrativeContext(events), "npcs": []gin.H{}}
+	if session != nil {
+		out["session"] = session.SessionID
+		out["subtitle"] = session.Title
+		location, err := h.locationRepo.GetCurrentLocation(ctx, key)
+		if err != nil {
+			respondRepoError(c, err)
+			return
+		}
+		if location != nil {
+			out["scene"] = location.SceneBlock()
+			exits := []string{}
+			for _, exit := range location.VisibleExits() {
+				exits = append(exits, exit.Direction)
+			}
+			out["exits"] = exits
+		}
+		fight, err := h.encounterRepo.GetActiveEncounter(ctx, key)
+		if err != nil {
+			respondRepoError(c, err)
+			return
+		}
+		if fight != nil {
+			names := []string{}
+			for _, a := range fight.Combatants {
+				names = append(names, a.Name)
+			}
+			monster := false
+			if i := fight.CombatState.Turn; i >= 0 && i < len(fight.Combatants) {
+				monster = fight.Combatants[i].SourceType == models.SourceMonster
+			}
+			out["fight"] = gin.H{"phase": fight.CombatState.Phase, "monster": monster, "id": fight.ID.Hex(), "name": fight.EncounterName, "round": fight.CombatState.Round, "turn": fight.CombatState.Turn, "actors": names}
+		}
+		people, err := h.npcRepo.GetNPCsByCampaign(ctx, key)
+		if err != nil {
+			respondRepoError(c, err)
+			return
+		}
+		npcs := []gin.H{}
+		for _, n := range people {
+			if n.TimesMet == 0 && len(n.Memories) == 0 {
+				continue
+			}
+			entry := gin.H{"name": n.Name, "disposition": n.Disposition}
+			if l := len(n.Memories); l > 0 {
+				entry["memory"] = n.Memories[l-1].Summary
+			}
+			npcs = append(npcs, entry)
+		}
+		out["npcs"] = npcs
+	}
+	c.JSON(200, out)
+}

@@ -38,6 +38,7 @@ type NarrationRequest struct {
 // NarrationResponse is the prose and what it cost.
 type NarrationResponse struct {
 	Text           string
+	Usage          Usage
 	TokensUsed     int
 	Cost           float64
 	ProcessingTime time.Duration
@@ -93,8 +94,8 @@ func (s *Service) narrate(
 	}
 
 	return &NarrationResponse{
-		Text:           resp.Choices[0].Message.Content,
-		TokensUsed:     resp.Usage.TotalTokens,
+		Text:  resp.Choices[0].Message.Content,
+		Usage: resp.Usage, TokensUsed: resp.Usage.TotalTokens,
 		Cost:           s.calculateCost(resp.Usage),
 		ProcessingTime: time.Since(startTime),
 	}, nil

@@ -1,7 +1,13 @@
 package handlers
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"github.com/dnd-campaign/manager/internal/domain/models"
 	"net/http"
+	"time"
 
 	"github.com/dnd-campaign/manager/internal/application/turn"
 	"github.com/dnd-campaign/manager/internal/infrastructure/ai"
@@ -27,16 +33,19 @@ func NewActionHandler(turns *turn.Service, campaignRepo *mongodb.CampaignReposit
 
 // actionRequest is the body a client posts.
 type actionRequest struct {
+	SessionID   string `json:"session_id" binding:"max=128"`
 	CharacterID string `json:"character_id" binding:"required"`
-	Input       string `json:"input" binding:"required"`
-	Scene       string `json:"scene"`
+	Input       string `json:"input" binding:"required,max=4096"`
+	Scene       string `json:"scene" binding:"max=1024"`
 
-	NarrativeVoice string `json:"narrative_voice"`
-	CombatTone     string `json:"combat_tone"`
+	NarrativeVoice string `json:"narrative_voice" binding:"max=1024"`
+	CombatTone     string `json:"combat_tone" binding:"max=1024"`
 }
 
 // TakeAction handles POST /api/v1/campaigns/:id/actions
-func (h *ActionHandler) TakeAction(c *gin.Context) {
+func (h *ActionHandler) TakeAction(c *gin.Context) { h.action(c, false) }
+func (h *ActionHandler) Status(c *gin.Context)     { h.action(c, true) }
+func (h *ActionHandler) action(c *gin.Context, statusOnly bool) {
 	id, err := primitive.ObjectIDFromHex(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid campaign ID"})
@@ -59,14 +68,53 @@ func (h *ActionHandler) TakeAction(c *gin.Context) {
 		return
 	}
 
+	encoded, _ := json.Marshal(body)
+	fingerprint := fmt.Sprintf("%x", sha256.Sum256(encoded))
 	// Fall back to the campaign's own voice when the client does not override it.
 	voice := body.NarrativeVoice
 	if voice == "" {
 		voice = campaign.AIPersonality.NarrativeVoice
 	}
 
-	result, err := h.turns.TakeAction(c.Request.Context(), &turn.Request{
-		CampaignID:  campaign.CampaignID,
+	key := ""
+	if keys := c.Request.Header.Values("Idempotency-Key"); len(keys) > 0 {
+		raw := keys[0]
+		if raw == "" || len(raw) > 128 || len(keys) != 1 {
+			c.JSON(400, gin.H{"error": "invalid idempotency key"})
+			return
+		}
+		key = fmt.Sprintf("%x", sha256.Sum256([]byte(raw)))
+	}
+	if statusOnly || body.SessionID != "" {
+		if key == "" || body.SessionID == "" {
+			c.JSON(400, gin.H{"error": "session and key required"})
+			return
+		}
+		e, err := h.turns.Receipt(c.Request.Context(), campaign.CampaignID, key)
+		if err != nil {
+			respondRepoError(c, err)
+			return
+		}
+		if e != nil && (e.RequestHash != fingerprint || e.SessionID != body.SessionID) {
+			respondRepoError(c, models.ErrConflict)
+			return
+		}
+		if e != nil {
+			c.JSON(200, gin.H{"confirmed": true, "speaker": e.Speaker, "dice": e.Narrative.DiceResults, "session_id": e.SessionID, "narration": e.Narrative.AIGeneratedText, "cost_usd": e.Metadata.CostUSD, "tokens_used": e.AIContext.PromptTokens + e.AIContext.CompletionTokens})
+			return
+		}
+		if statusOnly {
+			c.JSON(200, gin.H{"confirmed": false})
+			return
+		}
+	}
+	// Bound provider retries and leave time for a response before the HTTP write deadline.
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 60*time.Second)
+	defer cancel()
+	result, err := h.turns.TakeAction(ctx, &turn.Request{
+		CampaignID: campaign.CampaignID,
+		Version:    campaign.TurnVersion,
+		ActionKey:  key, ExpectedSession: body.SessionID, RequestHash: fingerprint,
 		CharacterID: body.CharacterID,
 		Input:       body.Input,
 		Scene:       body.Scene,

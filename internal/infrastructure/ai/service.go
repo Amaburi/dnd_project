@@ -52,6 +52,8 @@ type NarrativeResponse struct {
 	// with money nobody paid.
 	Cached bool
 
+	Usage Usage
+
 	TokensUsed     int
 	Cost           float64
 	ProcessingTime time.Duration
@@ -96,9 +98,9 @@ func (s *Service) GenerateNarrative(ctx context.Context, req *NarrativeRequest) 
 	cost := s.calculateCost(usage)
 
 	return &NarrativeResponse{
-		Narrative:      text,
-		Cached:         cached,
-		TokensUsed:     usage.TotalTokens,
+		Narrative: text,
+		Cached:    cached,
+		Usage:     usage, TokensUsed: usage.TotalTokens,
 		Cost:           cost,
 		ProcessingTime: processingTime,
 	}, nil
@@ -122,6 +124,7 @@ type NPCDialogueRequest struct {
 // NPCDialogueResponse represents an NPC dialogue response
 type NPCDialogueResponse struct {
 	Dialogue       string
+	Usage          Usage
 	TokensUsed     int
 	Cost           float64
 	ProcessingTime time.Duration
@@ -188,8 +191,8 @@ func (s *Service) GenerateNPCDialogue(ctx context.Context, req *NPCDialogueReque
 	cost := s.calculateCost(resp.Usage)
 
 	return &NPCDialogueResponse{
-		Dialogue:       resp.Choices[0].Message.Content,
-		TokensUsed:     resp.Usage.TotalTokens,
+		Dialogue: resp.Choices[0].Message.Content,
+		Usage:    resp.Usage, TokensUsed: resp.Usage.TotalTokens,
 		Cost:           cost,
 		ProcessingTime: processingTime,
 	}, nil
@@ -402,8 +405,8 @@ func (s *Service) completeTemplate(
 	}
 
 	return &NarrationResponse{
-		Text:           resp.Choices[0].Message.Content,
-		TokensUsed:     resp.Usage.TotalTokens,
+		Text:  resp.Choices[0].Message.Content,
+		Usage: resp.Usage, TokensUsed: resp.Usage.TotalTokens,
 		Cost:           s.calculateCost(resp.Usage),
 		ProcessingTime: time.Since(startTime),
 	}, nil

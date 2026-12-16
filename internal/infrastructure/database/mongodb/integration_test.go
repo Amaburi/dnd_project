@@ -10,6 +10,7 @@ package mongodb
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -617,6 +618,9 @@ func TestEncounterPersistsItsLogs(t *testing.T) {
 		t.Fatalf("SaveEncounter: %v", err)
 	}
 
+	if err := encounters.SaveEncounter(ctx(), campaign.CampaignID, active); !errors.Is(err, models.ErrConflict) {
+		t.Fatalf("stale save: %v", err)
+	}
 	reloaded, _ := encounters.GetEncounterInCampaign(ctx(), campaign.CampaignID, encounter.ID)
 	if len(reloaded.Combatants) != 1 || reloaded.CombatState.Round != 2 {
 		t.Errorf("state did not round-trip: %+v", reloaded.CombatState)
@@ -671,5 +675,47 @@ func TestStartupIsIdempotent(t *testing.T) {
 	}
 	if err := client.CreateIndexes(ctx()); err != nil {
 		t.Errorf("re-creating indexes: %v", err)
+	}
+}
+
+func TestTurnRollsBackAndRejectsStaleState(t *testing.T) {
+	db := testDB(t)
+	campaigns := NewCampaignRepository(db)
+	c := newCampaign(t, campaigns)
+	sessions := NewSessionRepository(db)
+	events := NewStoryEventRepository(db, sessions)
+	session := &models.Session{CampaignID: c.CampaignID, Title: "Atomicity"}
+	if err := sessions.CreateSession(ctx(), session); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sessions.StartSession(ctx(), c.CampaignID, session.ID); err != nil {
+		t.Fatal(err)
+	}
+	event := &models.StoryEvent{CampaignID: c.CampaignID, SessionID: session.SessionID, ActionKey: "unique"}
+	if err := events.CommitTurn(ctx(), 0, event, nil); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := events.ActionExists(ctx(), c.CampaignID, event.ActionKey); !ok || err != nil {
+		t.Fatalf("key lookup %v %v", ok, err)
+	}
+	characters := NewCharacterRepository(db)
+	ch := validCharacter(c.CampaignID)
+	writes := []func(context.Context) error{func(sc context.Context) error { return characters.CreateCharacter(sc, ch) }}
+	// A duplicate event fails AFTER the character write.
+	if err := events.CommitTurn(ctx(), 1, event, writes); !errors.Is(err, models.ErrConflict) {
+		t.Fatalf("duplicate: %v", err)
+	}
+	if ch.ID.IsZero() {
+		t.Fatal("first write never executed")
+	}
+	if rows, err := characters.GetCharactersByCampaign(ctx(), c.CampaignID); err != nil || len(rows) != 0 {
+		t.Fatalf("rollback: %v %v", rows, err)
+	}
+	event.ActionKey = "different"
+	if err := events.CommitTurn(ctx(), 0, event, nil); !errors.Is(err, models.ErrConflict) {
+		t.Fatalf("stale version: %v", err)
+	}
+	if err := events.CommitTurn(ctx(), 1, event, nil); err != nil {
+		t.Fatalf("rolled-back version unavailable: %v", err)
 	}
 }

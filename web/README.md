@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 0.9.5
+# Ashwoven · Menara Pasang 1.0.0-rc.1
 
 Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
 
@@ -48,19 +48,30 @@ Saat membuat karakter pilih Ras dan pratinjau ekspresi. Nara tetap Human perempu
 
 ## Sesi AI di komputer sendiri
 
-Gunakan Node 24. Untuk mode live ZIP menyertakan dist/index.html sehingga tidak perlu memasang dependensi untuk menjalankan bridge.mjs. Backend Go terpisah dari ZIP. Gunakan varian fix/backend-turn-safety dengan MongoDB replica set, provider AI yang sudah dikonfigurasi, satu campaign, minimal satu karakter dan sesi aktif. Backend dan bridge harus berjalan di mesin tepercaya yang sama. Jalankan backend pada loopback. Jangan mengekspos bridge ke jaringan atau meneruskannya ke internet. Program lokal lain di mesin yang sama dapat mengaksesnya.
+Gunakan Node 24, backend Go dari branch yang sama, dan MongoDB replica set untuk transaksi. Ikuti petunjuk root README untuk menyiapkan backend dan provider. Jalankan backend serta bridge pada mesin lokal tepercaya. Tetap gunakan loopback. Token operator memberi akses ke semua campaign dan hanya boleh berada di server atau proses bridge.
 
-Di terminal yang memiliki DND_API_TOKEN di environment (sama dengan backend), dari direktori source jalankan
+Dari web/ dengan DND_API_TOKEN yang sama di environment terminal, jalankan npm ci lalu npm run build. Untuk campaign baru jalankan npm run campaign sekali. Perintah ini membuat Menara Pasang, Nara, Lyra, pantai dan menara. Salin ID yang tercetak. Jika setup gagal di tengah jalan, periksa data yang sudah terbentuk sebelum menjalankan ulang. Untuk campaign yang sudah ada cukup gunakan ID dokumen MongoDB miliknya dan pastikan sudah ada karakter.
 
 ```sh
 export ASH_CAMPAIGN='ganti_dengan_id_mongo_24_digit_heksadesimal'
 export ASH_PORT=8080
+export ASH_MAX_ACTIONS=50
 npm run live
 ```
 
-ASH_PORT adalah port HTTP Go. ASH_CAMPAIGN memakai id dokumen, bukan campaign_id. Jangan masukkan token ke HTML, variabel VITE atau git. Buka http://127.0.0.1:4173 lalu Sesi AI. Pilih karakter server. Isi situasi bila perlu dan kirim aksi bebas. Server memproses aksi, aturan, riwayat dan narasi melalui provider yang dikonfigurasi. Penggunaan bisa memakan kuota. Hanya aksi yang sengaja dikirim dari panel ini masuk ke kampanye server. Save, keluarga dan item demo tetap lokal.
+Buka http://127.0.0.1:4173 kemudian Sesi AI. Mulai sesi bila diperlukan. Coba “Aku menyapa Lyra dan menanyakan arti tiga dentang.” Lanjutkan dengan “Aku berjalan ke utara.” Respons bergantung pada model. Gunakan Cek riwayat untuk menyegarkan status. Mode offline tetap terpisah dan hanya mengirim ringkasan jika dipilih. Panel combat muncul setelah encounter disiapkan di backend.
 
-Bila respons terputus, cek riwayat sebelum mencoba lagi. Tombol coba ulang mempertahankan Idempotency-Key selama panel terbuka. Konflik 409 dapat berarti giliran sudah dicatat. Menutup panel menghapus kunci percobaan dari memori. Jangan mengirim ulang aksi yang sudah tercatat. Tutup bridge dengan Ctrl+C.
+Batas bridge menghitung percobaan aksi pemain dan monster per proses, termasuk retry. Mulai ulang mereset penghitung. Satu aksi dapat memicu beberapa panggilan provider. Biaya adalah estimasi dari pricing di configs/config.yaml. Gunakan batas provider untuk mengendalikan tagihan. Pengetesan otomatis memakai stub dan server HTTP simulasi tanpa tagihan.
+
+Aksi pemain yang belum pasti disimpan dalam sessionStorage tab sampai dikonfirmasi atau dilupakan. Jangan tutup tab selagi menunggu. Setelah reload status diperiksa tanpa mengirim ulang. Jika masih belum jelas, cek riwayat sebelum retry dengan ID sama. Server mencocokkan payload dan sesi pada event yang sudah tersimpan. Kehilangan respons sebelum commit, klarifikasi tanpa event, dan aksi monster tidak memiliki jaminan pemulihan yang sama. Tab lain dapat melihat progres lewat Cek riwayat.
+
+## Pengujian integrasi
+
+Dari root, jalankan tes berikut setelah build web. Gunakan MongoDB replica set khusus tes, Python Playwright dengan Chromium, Node 24 dan port 4173 kosong. CHROME opsional untuk executable lokal. Pengujian membuat database sementara.
+
+```sh
+ASH_WEB_TEST=1 MONGODB_TEST_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' go test -count=1 -race -tags=integration ./...
+```
 
 ## Kontrak dan ingatan 0.7
 

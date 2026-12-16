@@ -10,6 +10,7 @@ import (
 
 // Campaign represents a D&D campaign
 type Campaign struct {
+	TurnVersion      int64              `bson:"turn_version" json:"-"`
 	ID               primitive.ObjectID `json:"id" bson:"_id,omitempty"`
 	CampaignID       string             `json:"campaign_id" bson:"campaign_id"`
 	Title            string             `json:"title" bson:"title"`
@@ -78,6 +79,9 @@ type Coordinates struct {
 
 // StoryEvent represents a narrative event in the campaign
 type StoryEvent struct {
+	Speaker          string             `bson:"speaker,omitempty" json:"-"`
+	RequestHash      string             `bson:"request_hash,omitempty" json:"-"`
+	ActionKey        string             `bson:"action_key,omitempty" json:"-"`
 	ID               primitive.ObjectID `json:"id" bson:"_id,omitempty"`
 	EventID          string             `json:"event_id" bson:"event_id"`
 	CampaignID       string             `json:"campaign_id" bson:"campaign_id"`
@@ -149,6 +153,7 @@ type EventMetadata struct {
 
 // CombatEncounter represents a combat encounter
 type CombatEncounter struct {
+	Version           int64               `bson:"version" json:"version"`
 	ID                primitive.ObjectID  `json:"id" bson:"_id,omitempty"`
 	EncounterID       string              `json:"encounter_id" bson:"encounter_id"`
 	CampaignID        string              `json:"campaign_id" bson:"campaign_id"`

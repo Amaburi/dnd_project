@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -81,9 +82,12 @@ func newHarness(t *testing.T, replies ...string) *harness {
 	narrator, stub := ai.NewStubService(replies...)
 	roller := dice.NewSeeded(1337)
 	turns := turn.NewService(characters, monsters, sessions, events, narrator, rules.NewEngine(roller))
+	turns.NPCs = npcs
+	turns.Places = locations
+	turns.Encounters = encounters
 
 	server := NewServer(
-		ServerConfig{Host: "127.0.0.1", Port: 0},
+		ServerConfig{OperatorToken: testToken, Host: "127.0.0.1", Port: 0},
 		handlers.NewCampaignHandler(campaigns, characters, monsters, npcs, story, locations, sessions, events, encounters),
 		handlers.NewCharacterHandler(characters, campaigns, roller),
 		handlers.NewMonsterHandler(monsters, campaigns),
@@ -117,8 +121,12 @@ func (h *harness) do(t *testing.T, method, path string, body any) (*httptest.Res
 
 	req := httptest.NewRequest(method, path, reader)
 	req.Header.Set("Content-Type", "application/json")
+	if strings.HasSuffix(path, "/actions") {
+		req.Header.Set("Idempotency-Key", "test-action")
+	}
 
 	rec := httptest.NewRecorder()
+	req.Header.Set("Authorization", "Bearer "+testToken)
 	h.server.router.ServeHTTP(rec, req)
 
 	decoded := map[string]any{}
@@ -134,6 +142,7 @@ func (h *harness) doList(t *testing.T, method, path string) (*httptest.ResponseR
 
 	req := httptest.NewRequest(method, path, nil)
 	rec := httptest.NewRecorder()
+	req.Header.Set("Authorization", "Bearer "+testToken)
 	h.server.router.ServeHTTP(rec, req)
 
 	var decoded []any
@@ -431,6 +440,9 @@ func TestActionTurnOverHTTP(t *testing.T) {
 		t.Fatal("the turn was not logged")
 	}
 
+	if rec, _ := h.do(t, http.MethodPost, "/api/v1/campaigns/"+id+"/actions", action); rec.Code != 409 || h.stub.CallCount() != 2 {
+		t.Fatalf("duplicate: HTTP %d, provider calls %d", rec.Code, h.stub.CallCount())
+	}
 	// And the log now feeds the next prompt.
 	rec, recent := h.do(t, http.MethodGet, "/api/v1/campaigns/"+id+"/events/recent", nil)
 	if rec.Code != http.StatusOK {
@@ -505,6 +517,11 @@ func TestCombatEncounterOverHTTP(t *testing.T) {
 		t.Fatalf("creating an encounter returned %d: %s", rec.Code, rec.Body)
 	}
 	encounterID := encounter["id"].(string)
+	other := h.campaign(t)
+	_, foreign := h.do(t, http.MethodPost, "/api/v1/campaigns/"+other+"/characters", characterBody())
+	if rec, _ := h.do(t, http.MethodPost, "/api/v1/campaigns/"+id+"/encounters/"+encounterID+"/combatants", map[string]any{"character_id": foreign["character_id"]}); rec.Code != 404 {
+		t.Fatalf("foreign character: %d", rec.Code)
+	}
 	base := "/api/v1/campaigns/" + id + "/encounters/" + encounterID
 
 	for _, body := range []map[string]any{
@@ -566,7 +583,9 @@ func TestEmptyListsAreArrays(t *testing.T) {
 		"/api/v1/campaigns/" + id + "/encounters",
 	} {
 		rec := httptest.NewRecorder()
-		h.server.router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer "+testToken)
+		h.server.router.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s returned %d", path, rec.Code)
 		}
