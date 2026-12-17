@@ -37,6 +37,7 @@ with sync_playwright() as p:
  click('Kirim aksi')
  s.get_by_text('Gagal sinkronisasi',exact=False).wait_for()
  assert field.is_disabled()
+ s.evaluate("sessionStorage.clear()")
  s.reload()
  with s.expect_response('**/actions/status') as resp:click('Sesi AI')
  assert resp.value.status==200 and resp.value.request.headers['idempotency-key']==keys[0]
@@ -45,7 +46,7 @@ with sync_playwright() as p:
  assert s.locator(".answer canvas").count()==1
  assert s.get_by_role('button',name='Coba dengan ID sama').count()==0
  assert 'HP ' in s.locator('section.online').inner_text()
- assert s.evaluate("()=>!Object.keys(sessionStorage).some(k=>k.startsWith('ashwoven.pending.'))")
+ assert s.evaluate("()=>!Object.keys(localStorage).some(k=>k.startsWith('ashwoven.pending.'))")
  payload=resp.value.request.post_data_json
  for path,body,expected in [('actions/status',{**payload,'input':'changed'},409),('actions',payload,200),('actions/status',{**payload,'session_id':'other'},409)]:
   result=s.evaluate("""async ([path,body,key])=>(await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)})).status""",[path,body,keys[0]])
@@ -137,6 +138,12 @@ with sync_playwright() as p:
  s.locator('.answer').get_by_text('Kita berpisah',exact=False).wait_for()
  assert not snapshot()['life']['party']
  print('PASS party, reload, visitor and bonds')
+ hero={"campaign":live["campaign"],"name":"Iris","class":"Wizard","race":"Human","variant":"Standard","background":"Sailor"}
+ def link():
+  return s.evaluate("""async hero=>{const r=await fetch('/hero',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(hero)});if(!r.ok)throw Error(String(r.status));return (await r.json()).id}""",hero)
+ uid=link()
+ assert uid and link()==uid
+ assert s.evaluate("async id=>(await (await fetch('/world')).json()).actors.filter(a=>a.id===id).length",uid)==1
  s.locator('details.skirmish summary').click()
  click('Pengawal Kerajaan')
  assert field.input_value()=='/serang Pengawal Kerajaan'

@@ -139,6 +139,7 @@ func (s *Server) setupRoutes() {
 
 		// Character routes
 		v1.POST("/campaigns/:id/characters", s.characterHandler.CreateCharacter)
+		v1.POST("/campaigns/:id/heroes", s.characterHandler.LinkHero)
 		v1.GET("/campaigns/:id/characters", s.characterHandler.ListCharacters)
 		v1.GET("/campaigns/:id/characters/:char_id", s.characterHandler.GetCharacter)
 		v1.PUT("/campaigns/:id/characters/:char_id", s.characterHandler.UpdateCharacter)

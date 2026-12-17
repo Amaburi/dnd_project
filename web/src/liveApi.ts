@@ -1,4 +1,5 @@
 export type World = {
+  revision: number;
   opponents?: string[];
   visitors?: {
     name: string;
@@ -96,6 +97,7 @@ export type World = {
   fight?: {
     dynamic?: boolean;
     foes?: { name: string; hp: number; max: number }[];
+    version: number;
     phase: string;
     monster: boolean;
     companion?: boolean;
@@ -108,6 +110,8 @@ export type World = {
   };
 };
 export type Action = {
+  revision?: number;
+  encounter?: string;
   tick?: number;
   campaign: string;
   character_id: string;
@@ -144,17 +148,62 @@ export async function request<T>(
   if (!r.ok) throw r.status;
   return r.json();
 }
+export function stamp(w: World) {
+  return w.fight ? w.fight.id + "/" + (w.fight.version ?? 0) : "none";
+}
+export function matches(a: Action, w: World) {
+  return (
+    a.campaign === w.campaign &&
+    a.session_id === w.session &&
+    (a.tick === undefined || a.tick === w.world.tick) &&
+    (a.revision === undefined || a.revision === w.revision) &&
+    (a.encounter === undefined || a.encounter === stamp(w)) &&
+    w.actors.some((v) => v.id === a.character_id)
+  );
+}
 export function pending(campaign: string) {
   const slot = "ashwoven.pending." + campaign;
   return {
     read(): Action | null {
-      return JSON.parse(sessionStorage.getItem(slot) || "null");
+      const raw = localStorage.getItem(slot) ?? sessionStorage.getItem(slot);
+      if (!raw) return null;
+      let a: Action;
+      try {
+        a = JSON.parse(raw);
+        if (
+          !a ||
+          a.campaign !== campaign ||
+          typeof a.key !== "string" ||
+          !/^[a-f0-9-]{36}$/.test(a.key) ||
+          ![a.session_id, a.character_id, a.input].every(
+            (v) => typeof v === "string" && v.length > 0,
+          ) ||
+          typeof a.scene !== "string" ||
+          a.scene.length > 1024 ||
+          a.input.length > 4096
+        )
+          throw Error();
+      } catch {
+        localStorage.setItem(slot + ".damaged", raw);
+        localStorage.removeItem(slot);
+        sessionStorage.removeItem(slot);
+        throw Error("Invalid pending action");
+      }
+      if (!localStorage.getItem(slot)) localStorage.setItem(slot, raw);
+      sessionStorage.removeItem(slot);
+      return a;
     },
     save(a: Action) {
-      sessionStorage.setItem(slot, JSON.stringify(a));
+      const previous = this.read();
+      if (
+        a.campaign !== campaign ||
+        (previous && JSON.stringify(previous) !== JSON.stringify(a))
+      )
+        throw Error("Unresolved action");
+      localStorage.setItem(slot, JSON.stringify(a));
     },
     clear(a: Action) {
-      if (this.read()?.key === a.key) sessionStorage.removeItem(slot);
+      if (this.read()?.key === a.key) localStorage.removeItem(slot);
     },
   };
 }
