@@ -33,7 +33,7 @@ func TestLiveRecovery(t *testing.T) {
 		t.Fatalf("campaign setup: %v %s", err, log)
 	}
 	id := strings.TrimPrefix(strings.Split(string(log), "\n")[0], "ASH_CAMPAIGN=")
-	bridge.Env = append(setup.Env, "ASH_CAMPAIGN="+id)
+	bridge.Env = append(setup.Env, "ASH_CAMPAIGN="+id, "HOME="+t.TempDir())
 	if err := bridge.Start(); err != nil {
 		t.Fatal(err)
 	}

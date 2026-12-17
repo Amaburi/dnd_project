@@ -1,4 +1,5 @@
-import { classes, type Game } from "./game";
+import { snapshot } from "./mirror";
+import { decode, classes, type Game } from "./game";
 import { Cast, Speaker } from "./Cast";
 import { WorldLedger } from "./WorldLedger";
 import { useEffect, useRef, useState } from "react";
@@ -16,11 +17,13 @@ export function Live({
   l,
   summary,
   hero,
+  restore,
   bind,
   pin,
 }: {
   l: number;
   hero?: Game;
+  restore: (g: Game) => void;
   bind?: (v: NonNullable<Game["live"]>) => boolean;
   summary?: string;
   pin?: (line: string) => void;
@@ -35,6 +38,8 @@ export function Live({
     [saved, mark] = useState(false),
     [busy, B] = useState(false),
     [job, J] = useState<Action | null>(null);
+  type Archive = { version: string | null; save?: Game; date?: string };
+  const [backup, setBackup] = useState<Archive>();
   const lock = useRef(false);
   const local = location.origin === "http://127.0.0.1:4173";
   const actor = world?.actors.find((a) => a.id === id);
@@ -59,9 +64,22 @@ export function Live({
     D(r.clarification ? a.input : "");
     P("");
   }
-  async function sync(check = true) {
+  async function sync(check = true, linked = hero?.live) {
     const w = await request<World>("/world");
     W(w);
+    if (
+      bind &&
+      linked?.campaign === w.campaign &&
+      w.actors.some((a) => a.id === linked.actor)
+    ) {
+      const state = snapshot(w, linked.actor);
+      if (
+        JSON.stringify(state) !== JSON.stringify(linked.state) &&
+        !bind({ ...linked, state })
+      )
+        P(t("Save lokal gagal.", "Local save failed."));
+    }
+
     const a = pending(w.campaign).read();
     I(
       (old) =>
@@ -272,14 +290,116 @@ export function Live({
       </strong>
       <small>
         {t(
-          "Progres server terpisah dari save lokal. Aksi memakai kuota AI.",
-          "Server progress is separate. Actions use AI credits.",
+          "Status sesi AI dicatat di save terhubung. Aksi memakai kuota AI.",
+          "Linked saves record AI session status. Actions use AI credits.",
         )}{" "}
         {world && t("Sisa permintaan ", "Requests left ") + world.remaining}
       </small>
       <button disabled={busy} onClick={() => run(() => sync())}>
         {t("Cek riwayat", "Refresh history")}
       </button>
+      {world && (
+        <details className="betaArchive">
+          <summary>
+            {t("Cadangan & biaya sesi", "Backup & session cost")}
+          </summary>
+          {world.usage && (
+            <p>
+              {world.usage.reported} × · {world.usage.tokens} token · ≈ US$
+              {world.usage.usd.toFixed(5)}{" "}
+              {t(
+                "(respons tercatat sejak bridge aktif)",
+                "(reported responses since bridge start)",
+              )}
+            </p>
+          )}
+          <button
+            disabled={busy || !!job}
+            onClick={() =>
+              run(async () =>
+                setBackup(
+                  await request<Archive>("/restore", {
+                    campaign: world.campaign,
+                  }),
+                ),
+              )
+            }
+          >
+            {t("Periksa cadangan komputer", "Check computer backup")}
+          </button>
+          {backup && (
+            <>
+              <p>
+                {backup.date
+                  ? backup.save?.name +
+                    " · " +
+                    new Date(backup.date).toLocaleString()
+                  : t("Belum ada cadangan.", "No backup yet.")}
+              </p>
+              {hero?.live?.campaign === world.campaign && (
+                <button
+                  disabled={busy || !!job}
+                  onClick={() =>
+                    run(async () => {
+                      if (
+                        backup.version &&
+                        !confirm(
+                          t(
+                            "Timpa cadangan komputer?",
+                            "Replace computer backup?",
+                          ),
+                        )
+                      )
+                        return;
+                      setBackup(
+                        await request<Archive>("/archive", {
+                          campaign: world.campaign,
+                          version: backup.version,
+                          save: hero,
+                        }),
+                      );
+                    })
+                  }
+                >
+                  {t("Simpan ke komputer", "Save to computer")}
+                </button>
+              )}
+              {backup.save && (
+                <button
+                  disabled={busy || !!job}
+                  onClick={() =>
+                    run(async () => {
+                      const g = decode(JSON.stringify(backup.save));
+                      if (
+                        g.live?.campaign !== world.campaign ||
+                        !world.actors.some((x) => x.id === g.live?.actor)
+                      )
+                        throw Error();
+                      if (
+                        confirm(
+                          t(
+                            "Ganti autosave lokal? Dunia server tetap berjalan.",
+                            "Replace local autosave? The server world stays current.",
+                          ),
+                        )
+                      )
+                        restore({
+                          ...g,
+                          live: {
+                            ...g.live,
+                            state: snapshot(world, g.live.actor),
+                          },
+                        });
+                    })
+                  }
+                >
+                  {t("Pulihkan autosave", "Restore autosave")}
+                </button>
+              )}
+            </>
+          )}
+        </details>
+      )}
       {hero && bind && world && (
         <div>
           {hero.live?.campaign === world.campaign &&
@@ -316,9 +436,7 @@ export function Live({
                       background: hero.background,
                       class: classes[hero.role],
                     });
-                    await sync();
-                    if (!bind({ actor: r.id, campaign: world.campaign }))
-                      throw Error("Save failed");
+                    await sync(true, { actor: r.id, campaign: world.campaign });
                     I(r.id);
                     R(undefined);
                     S("");
@@ -541,6 +659,11 @@ export function Live({
                 S("");
               }}
             >
+              {!actor && (
+                <option value="" disabled>
+                  {t("Pilih karakter", "Choose character")}
+                </option>
+              )}
               {world.actors.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -554,7 +677,7 @@ export function Live({
               {t("Tas", "Inventory")} · {actor.items.join(", ") || "—"}
             </p>
           )}
-          {summary && (
+          {summary && (!hero?.live || hero.live.actor === id) && (
             <button
               disabled={busy || !!job}
               onClick={() => S(summary.slice(0, 1024))}

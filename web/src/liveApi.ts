@@ -1,4 +1,5 @@
 export type World = {
+  usage?: { tokens: number; usd: number; reported: number };
   revision: number;
   opponents?: string[];
   visitors?: {

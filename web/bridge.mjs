@@ -1,3 +1,7 @@
+import { archive, meter } from "./beta.mjs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 const {
@@ -8,6 +12,9 @@ const {
 if (!/^[a-f0-9]{24}$/i.test(id || "") || !token || !/^\d{1,5}$/.test(port))
   throw Error("Set ASH_CAMPAIGN, DND_API_TOKEN and optional ASH_PORT");
 const html = readFileSync(new URL("./dist/index.html", import.meta.url));
+const disk = archive(join(homedir(), ".ashwoven", "beta"), id);
+const { usage, record } = meter();
+let compressed;
 const host = "127.0.0.1:4173",
   root = "http://127.0.0.1:" + port + "/api/v1/campaigns/" + id;
 const limit = Number(process.env.ASH_MAX_ACTIONS ?? 50);
@@ -36,7 +43,7 @@ async function api(path, body, key, optional = false) {
 }
 const optional = (path) => api(path, undefined, undefined, true);
 async function world() {
-  return { ...(await api("/world")), remaining: limit - used };
+  return { ...(await api("/world")), usage, remaining: limit - used };
 }
 function outcome(d) {
   return {
@@ -72,12 +79,18 @@ createServer(async (req, res) => {
       fail(403);
     if (req.method === "GET") {
       if (req.url === "/") {
+        const gzip = /(^|,)\s*gzip\s*(,|$)/i.test(
+          req.headers["accept-encoding"] || "",
+        );
+        if (gzip && !compressed) compressed = gzipSync(html, { level: 1 });
         res.writeHead(200, {
+          Vary: "Accept-Encoding",
+          ...(gzip ? { "Content-Encoding": "gzip" } : {}),
           "Content-Type": "text/html;charset=utf-8",
           "X-Frame-Options": "DENY",
           "Cache-Control": "no-store",
         });
-        return res.end(html);
+        return res.end(gzip ? compressed : html);
       }
       if (req.url === "/world") return reply(200, await world());
       fail(404);
@@ -91,6 +104,8 @@ createServer(async (req, res) => {
     const path = req.url;
     if (
       ![
+        "/archive",
+        "/restore",
         "/start",
         "/hero",
         "/advance",
@@ -106,7 +121,7 @@ createServer(async (req, res) => {
     req.setEncoding("utf8");
     for await (const part of req) {
       raw += part;
-      if (raw.length > 18000) fail(413);
+      if (raw.length > (path === "/archive" ? 1500000 : 18000)) fail(413);
     }
     let b;
     try {
@@ -118,6 +133,12 @@ createServer(async (req, res) => {
     if (path !== "/actions/status") {
       if (writing) fail(409);
       writing = locked = true;
+    }
+    if (path === "/restore") return reply(200, await disk.read());
+    if (path === "/archive") {
+      const w = await world();
+      if (!w.actors.some((a) => a.id === b.save?.live?.actor)) fail(409);
+      return reply(200, await disk.write(b.save, b.version));
     }
     if (path === "/hero") {
       const { name, race, variant, background } = b;
@@ -196,7 +217,10 @@ createServer(async (req, res) => {
       if (used >= limit) fail(429);
       used++;
       return reply(200, {
-        ...outcome(await api("/encounters/" + b.id + "/resolve-turn", {})),
+        ...record(
+          outcome(await api("/encounters/" + b.id + "/resolve-turn", {})),
+          [b.id, b.round, b.turn].join("/"),
+        ),
         ...(ally ? { speaker: fight.combatants[b.turn].name } : {}),
       });
     }
@@ -222,12 +246,23 @@ createServer(async (req, res) => {
     }
     return reply(
       200,
-      outcome(
-        await api(
-          path,
-          { input, character_id, scene, session_id, tick, revision, encounter },
-          key,
+      record(
+        outcome(
+          await api(
+            path,
+            {
+              input,
+              character_id,
+              scene,
+              session_id,
+              tick,
+              revision,
+              encounter,
+            },
+            key,
+          ),
         ),
+        key,
       ),
     );
   } catch (e) {

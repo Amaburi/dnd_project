@@ -144,6 +144,28 @@ with sync_playwright() as p:
  uid=link()
  assert uid and link()==uid
  assert s.evaluate("async id=>(await (await fetch('/world')).json()).actors.filter(a=>a.id===id).length",uid)==1
+ from pathlib import Path
+ s.evaluate("v=>localStorage.setItem('ashwoven.9.auto',v)",(Path(__file__).resolve().parents[2]/"web/tests/v5.json").read_text())
+ s.reload()
+ click("Lanjutkan")
+ click("Sesi AI")
+ click("Hubungkan Nara")
+ s.get_by_text("Karakter terhubung",exact=False).wait_for()
+ s.locator(".betaArchive summary").last.click()
+ click("Periksa cadangan")
+ with s.expect_response("**/archive") as saved:click("Simpan ke komputer")
+ assert saved.value.status==200
+ s.evaluate("localStorage.clear()")
+ s.reload()
+ click("Sesi AI")
+ s.locator(".betaArchive summary").last.click()
+ click("Periksa cadangan")
+ s.once("dialog",lambda d:d.accept())
+ click("Pulihkan autosave")
+ s.get_by_text("Catatan sesi AI",exact=False).first.wait_for()
+ assert s.evaluate("JSON.parse(localStorage.getItem('ashwoven.9.auto')).live.state.turn")>0
+ s.reload()
+ click("Sesi AI")
  s.locator('details.skirmish summary').click()
  click('Pengawal Kerajaan')
  assert field.input_value()=='/serang Pengawal Kerajaan'
