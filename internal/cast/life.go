@@ -3,6 +3,7 @@ package cast
 import (
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -11,6 +12,8 @@ import (
 )
 
 type Life struct {
+	dead    map[string]*models.NPC
+	Changed map[string]models.NPCStatus
 	models.SocialLife
 	reserved map[string]bool
 	active   map[string]*models.NPC
@@ -18,18 +21,37 @@ type Life struct {
 
 func Open(saved *models.SocialLife, roster []*models.NPC) *Life {
 	l := &Life{reserved: map[string]bool{}, active: map[string]*models.NPC{}}
+	l.dead = map[string]*models.NPC{}
+	l.Changed = map[string]models.NPCStatus{}
+	l.Squad = map[string]*models.Companion{}
+	l.Milestones = map[string][]string{}
 	for _, n := range roster {
+		if Match(n) && n.Status == models.NPCDead {
+			l.dead[n.Name] = n
+		}
 		l.reserved[strings.ToLower(n.Name)] = true
 		if ok, _ := n.CanConverse(); ok && (Match(n) || Visitor(n)) {
 			l.active[n.Name] = n
 		}
 	}
 	if saved != nil {
+		l.LastRound = saved.LastRound
+		for name, c := range saved.Squad {
+			if c != nil {
+				copy := *c
+				copy.Pack = maps.Clone(c.Pack)
+				l.Squad[name] = &copy
+			}
+		}
+		for name, m := range saved.Milestones {
+			l.Milestones[name] = slices.Clone(m)
+		}
 		l.Arrivals = saved.Arrivals
 		l.Log = slices.Clone(saved.Log)
 		l.Exiles = slices.Clone(saved.Exiles)
 		for _, name := range saved.Party {
-			if l.active[name] != nil {
+			if l.active[name] != nil && (l.Squad[name] == nil || l.Squad[name].Soul == "alive") {
+				l.equip(name)
 				l.Party = append(l.Party, name)
 			}
 		}
@@ -90,12 +112,15 @@ func (l *Life) Context() string {
 // Commands originate in the directory. Ordinary conversation cannot add a party member.
 func (l *Life) Command(input string) (string, string) {
 	verb, name, ok := strings.Cut(strings.TrimSpace(input), " ")
+	if ok && (verb == "/ritual" || verb == "/perintah" || verb == "/rawat") {
+		return l.special(verb, name)
+	}
 	if !ok || (verb != "/ajak" && verb != "/pisah") {
 		return "", ""
 	}
 	n := l.active[name]
 	p := byName[name]
-	if n == nil || p.Group != "Rekan" {
+	if n == nil || p.Group != "Rekan" || (l.Squad[name] != nil && l.Squad[name].Soul != "alive") {
 		return "", ""
 	}
 	answer := l.decide(n, p, verb)
@@ -147,6 +172,8 @@ func (l *Life) decide(n *models.NPC, p Profile, verb string) string {
 	for _, other := range l.Party {
 		l.bond(other, n.Name, 5, "")
 	}
+	l.equip(n.Name)
+	l.remember(n.Name, "Bergabung dengan rombonganmu")
 	l.Party = append(l.Party, n.Name)
 	return "Aku ikut. Ingat tujuanku — " + p.Goal + "."
 }

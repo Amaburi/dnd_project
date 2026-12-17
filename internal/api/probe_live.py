@@ -105,6 +105,12 @@ with sync_playwright() as p:
  state=snapshot()
  assert state['life']['party']==['Neris'] and state['life']['arrivals']==1
  assert state['life']['bonds'] and state['tick']==7
+ assert state['life']['squad']['Neris']['hp']==22
+ s.locator('.squadCard').get_by_role('button',name='Jaga',exact=True).click()
+ assert field.input_value()=='/perintah Neris jaga'
+ click('Kirim aksi')
+ s.locator('.answer').get_by_text('Taktik baruku',exact=False).wait_for()
+ assert snapshot()['life']['squad']['Neris']['order']=='jaga'
  field.fill('/pisah Neris')
  click('Kirim aksi')
  s.locator('.answer').get_by_text('Kita berpisah',exact=False).wait_for()

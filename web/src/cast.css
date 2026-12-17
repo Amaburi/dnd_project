@@ -97,3 +97,27 @@
 .alive article button {
   grid-column: 1/-1;
 }
+.squadCard,
+.companionLine {
+  border: 1px solid #90744d;
+  background: #071e1b;
+  padding: 10px;
+  margin: 10px 0;
+  display: flow-root;
+  overflow-wrap: anywhere;
+}
+.squadCard progress {
+  width: 100%;
+  accent-color: #76c59c;
+}
+.squadCard .portrait,
+.companionLine .portrait {
+  float: left;
+  width: 65px;
+  margin: 0 10px 4px 0;
+}
+.squadCard button {
+  margin: 3px;
+  font-size: 0.86em;
+  padding: 8px;
+}

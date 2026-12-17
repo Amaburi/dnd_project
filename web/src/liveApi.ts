@@ -8,6 +8,21 @@ export type World = {
   }[];
   world: {
     life?: {
+      squad?: Record<
+        string,
+        {
+          hp: number;
+          max: number;
+          ac: number;
+          weapon: string;
+          skill: string;
+          order: string;
+          pack: Record<string, number>;
+          soul: string;
+        }
+      >;
+      speech?: { name: string; text: string };
+      milestones?: Record<string, string[]>;
       party: string[] | null;
       log: string[] | null;
       bonds: { a: string; b: string; score: number; mood: string }[] | null;

@@ -124,9 +124,28 @@ export function Cast({
     M(0);
   }
   const life = world?.world.life;
+  const speech = life?.speech;
   const joined = life?.party?.includes(name);
   return (
     <>
+      {world?.session && speech && (
+        <article className="companionLine">
+          <Face
+            name={speech.name}
+            mood={(life?.squad?.[speech.name]?.hp ?? 20) <= 10 ? 5 : 0}
+          />
+          <b>{speech.name}</b>
+          <p>{speech.text}</p>
+          <button
+            disabled={!talk}
+            onClick={() =>
+              talk?.(t("Aku menjawab ", "I reply to ") + speech.name + ", ")
+            }
+          >
+            {t("Balas", "Reply")}
+          </button>
+        </article>
+      )}
       {world?.session && (
         <details className="residents alive">
           <summary>
@@ -140,6 +159,69 @@ export function Cast({
                 "Invite companions from Residents.",
               )}
           </p>
+          {Object.entries(life?.squad ?? {}).map(([who, c]) => {
+            const dead = c.soul !== "alive";
+            if (!dead && !life?.party?.includes(who)) return null;
+            return (
+              <section key={who} className="squadCard">
+                <Face name={who} mood={c.hp * 2 <= c.max ? 5 : 0} />
+                <strong>
+                  {who} · HP {c.hp}/{c.max} · AC {c.ac}
+                </strong>
+                <progress max={c.max} value={c.hp} />
+                <small>
+                  {c.weapon} · {c.skill} · {c.order}
+                </small>
+                <small>
+                  {Object.entries(c.pack)
+                    .map(([item, count]) => item + " × " + count)
+                    .join(" · ")}
+                </small>
+                {dead ? (
+                  c.soul === "fallen" ? (
+                    <button
+                      disabled={!order}
+                      onClick={() => order?.("/ritual " + who)}
+                    >
+                      {t("Ritual kebangkitan", "Resurrection ritual")}
+                    </button>
+                  ) : (
+                    <small>
+                      {t("Jiwa hancur selamanya", "Soul permanently destroyed")}
+                    </small>
+                  )
+                ) : (
+                  <div>
+                    {["auto", "jaga", "habisi"].map((mode, i) => (
+                      <button
+                        key={mode}
+                        disabled={!order || c.order === mode}
+                        onClick={() => order?.("/perintah " + who + " " + mode)}
+                      >
+                        {
+                          (l
+                            ? ["Auto", "Guard", "Finish off"]
+                            : ["Mandiri", "Jaga", "Habisi"])[i]
+                        }
+                      </button>
+                    ))}
+                    <button
+                      disabled={!order || !c.pack.Ramuan || c.hp === c.max}
+                      onClick={() => order?.("/rawat " + who)}
+                    >
+                      {t("Minum ramuan", "Drink potion")}
+                    </button>
+                  </div>
+                )}
+                <small>
+                  {t(
+                    "Siapkan perintah di luar combat, lalu kirim aksi.",
+                    "Prepare an order outside combat, then send it.",
+                  )}
+                </small>
+              </section>
+            );
+          })}
           {life?.log?.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
@@ -209,6 +291,9 @@ export function Cast({
                 {active.peer} ↗
               </button>
             </p>
+            {life?.milestones?.[name]?.map((note) => (
+              <p key={note}>✦ {note}</p>
+            ))}
             {known && (
               <p>
                 {t("Sikap", "Disposition")} {known.disposition} ·{" "}
