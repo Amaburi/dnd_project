@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"github.com/dnd-campaign/manager/internal/cast"
 	"net/http"
 
 	"github.com/dnd-campaign/manager/internal/application/encounter"
@@ -267,6 +268,25 @@ func (h *CombatHandler) RollInitiative(c *gin.Context) {
 		return
 	}
 
+	ctx := c.Request.Context()
+	campaign, err := h.campaignRepo.GetCampaignByCampaignID(ctx, campaignID)
+	if err != nil {
+		respondRepoError(c, err)
+		return
+	}
+	if campaign != nil && campaign.World.Life != nil && len(campaign.World.Life.Party) > 0 {
+		roster, err := h.encounters.CompanionRoster(ctx, campaignID)
+		if err != nil {
+			respondRepoError(c, err)
+			return
+		}
+		for _, ally := range cast.Open(campaign.World.Life, roster).Fighters() {
+			if err := tracker.AddCombatant(ally); err != nil {
+				respondRepoError(c, err)
+				return
+			}
+		}
+	}
 	if err := tracker.RollInitiative(h.roller); err != nil {
 		respondRepoError(c, err)
 		return
@@ -306,6 +326,10 @@ func (h *CombatHandler) NextTurn(c *gin.Context) {
 		return
 	}
 
+	if current, ok := combat.NewTracker(found).Current(); ok && current.SourceType == models.SourceCompanion {
+		badRequest(c, "resolve companion turn first")
+		return
+	}
 	advanced, err := h.turns.AdvanceTurn(ctx, campaignID, found.EncounterID)
 	if errors.Is(err, encounter.ErrCannotAdvance) {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})

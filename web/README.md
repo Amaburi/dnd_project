@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.1.4
+# Ashwoven · Menara Pasang 1.1.5
 
 Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
 
@@ -198,3 +198,26 @@ Kosongkan draf di luar pertarungan. Pilih taktik lalu kirim aksi. Perintah memak
 Dalam encounter aktif yang disiapkan di backend, serangan, mantra atau aksi tempur pada giliran pemain memicu bantuan grup sekali per ronde. Rekan memakai inisiatif pemain. Mereka memilih target musuh dengan HP terendah, memakai perban bila terluka atau berlindung saat kritis. Monster yang masih bisa bertindak mendapat maksimal satu serangan balasan terhadap grup dengan statistik serangan dari statblock. Mekanisme ini terpisah dari giliran monster biasa dan dari duel offline.
 
 Pada 0 HP rekan gugur. Jika pukulan terakhir berupa kerusakan nekrotik sebesar HP maksimum atau lebih setelah mitigasi, jiwa hancur dan ritual tidak tersedia. Rekan dapat memulai dialog ketika terluka atau tiap empat giliran aktif. Klik Balas lalu tulis jawaban. Enam kenangan penting terakhir tiap tokoh dapat dibaca di profil dan disertakan pada dialognya.
+
+## Companion Intelligence & Combat · 1.1.5
+
+Versi ini mengganti bantuan per ronde untuk encounter server yang baru menggulir initiative. Encounter lama tanpa slot rekan tetap memakai aturan 1.1.4 sampai berakhir. Duel offline tetap tersendiri. Persiapkan encounter di backend dengan karakter pemain dan monster, lalu buka Sesi AI → Gulir inisiatif. Rekan aktif ikut d20 secara otomatis dan dapat diserang monster pada gilirannya. Angka di samping nama adalah total initiative.
+
+Giliran rekan berjalan otomatis setelah 1,3 detik saat panel Sesi AI terbuka. Matikan centang untuk memprosesnya satu per satu. Giliran pemain dan monster tetap memakai tombol masing-masing. Jika koneksi putus, cek riwayat dan urutan giliran sebelum mencoba lagi. Setiap resolusi otomatis memakai satu jatah aksi bridge.
+
+### Keputusan rekan
+
+Server memberi skor untuk menyerang, berjaga dan merawat berdasarkan kondisi, peran, sifat, taktik serta perbekalan. Jaga sekarang mengutamakan Dodge pada giliran sendiri. Pemilihan target serangan dapat memakai model yang dikonfigurasi di backend. Untuk mengaktifkan, jalankan server Go dengan variabel lingkungan `ASH_COMPANION_AI=1`. Default nonaktif. Hanya kandidat dalam selisih lima poin dari skor serangan tertinggi yang dipertimbangkan ketika setidaknya dua kandidat tersedia. Pilihan di luar daftar, kesalahan dan timeout enam detik memakai target lokal. Permintaan provider dapat dikenakan biaya walaupun waktunya habis.
+
+### Perlengkapan
+
+Di luar combat, buka Rombongan & kabar dengan kolom aksi kosong. Rekrut dua rekan lalu buka baris Tukar / beri ke pada kartu pengirim. Periksa dan kirim perintah. Setiap pertukaran memakai satu giliran. Contoh
+
+- `/tukar Neris Suri senjata` menukar senjata utama. Kecocokan spesialisasi memberi +2 serangan. Torik mempertahankan palu pusakanya.
+- `/tukar Neris Suri zirah` menukar zirah dan AC dasar.
+- `/tukar Neris Suri pendamping` menukar perlengkapan tangan kiri. Kait membantu akurasi, tameng memberi AC, mortar memperkuat perawatan, pisau meningkatkan dadu kerusakan senjata ringan.
+- `/tukar Neris Suri aksesori` menukar aksesori. Kompas memberi +2 initiative, taring +1 serangan, mutiara +1 pemulihan dan jangkar +1 AC.
+- `/beri Neris Suri Emas` memindahkan satu emas. Perban dan Ramuan juga bisa diberikan satu per satu.
+- `/hadiah Suri` memakai satu potion_of_healing biasa dari inventaris pemain aktif bila tersedia. Senjata dan zirah hanya dapat dipertukarkan antarrekan.
+
+Setiap kit awal memperoleh lima emas. Kit lama dilengkapi saat giliran berikutnya tersimpan tanpa mengisi ulang ramuan atau perban.

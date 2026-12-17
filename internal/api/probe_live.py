@@ -111,6 +111,27 @@ with sync_playwright() as p:
  click('Kirim aksi')
  s.locator('.answer').get_by_text('Taktik baruku',exact=False).wait_for()
  assert snapshot()['life']['squad']['Neris']['order']=='jaga'
+ import json,urllib.request
+ live=s.evaluate("async()=> (await fetch('/world')).json()")
+ def operator(path,data=None):
+  url=os.environ["TEST_ORIGIN"]+"/api/v1/campaigns/"+live["campaign"]+path
+  req=urllib.request.Request(url,None if data is None else json.dumps(data).encode(),{"Authorization":"Bearer "+os.environ["TEST_OPERATOR"],"Content-Type":"application/json"})
+  with urllib.request.urlopen(req,timeout=5) as response:return json.load(response)
+ operator("/monsters/seed",{})
+ foe=operator("/monsters?q=ogre")[0]
+ base="/encounters/"+operator("/encounters",{"encounter_name":"Companion test"})["id"]
+ operator(base+"/combatants",{"character_id":live["actors"][0]["id"],"initiative":1})
+ operator(base+"/combatants",{"monster_id":foe["monster_id"],"initiative":-1})
+ click('Cek riwayat')
+ click('Gulir inisiatif')
+ s.locator('.answer').get_by_text("Neris berjaga",exact=False).wait_for(timeout=8000)
+ encounter=operator("/encounters/active")
+ assert encounter['combatants'][0]['source_type']=='companion'
+ assert encounter['combat_state']['turn']==1
+ operator(base+"/end",{"outcome":"victory"})
+ click('Cek riwayat')
+ s.get_by_text('Akhiri giliran',exact=True).wait_for(state="detached")
+ print("PASS companion initiative and automatic turn")
  field.fill('/pisah Neris')
  click('Kirim aksi')
  s.locator('.answer').get_by_text('Kita berpisah',exact=False).wait_for()

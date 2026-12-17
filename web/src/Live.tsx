@@ -172,6 +172,51 @@ export function Live({
     complete(a, result);
     await sync(false);
   }
+  const fight = world?.fight;
+  const turnPath =
+    fight?.phase === "not_started"
+      ? "/initiative"
+      : fight?.companion
+        ? "/companion"
+        : fight?.monster
+          ? "/monster"
+          : "/advance";
+  const [automatic, auto] = useState(true);
+  const stamp = fight && [fight.id, fight.round, fight.turn].join("/");
+  const attempted = useRef("");
+  function resolveTurn() {
+    if (!fight || !world || !stamp || lock.current) return;
+    attempted.current = stamp;
+    void run(async () => {
+      R(undefined);
+      mark(false);
+      try {
+        R(
+          await request<Outcome>(turnPath, {
+            ...fight,
+            campaign: world.campaign,
+            session_id: world.session,
+          }),
+        );
+      } finally {
+        await sync();
+      }
+    });
+  }
+  useEffect(() => {
+    if (
+      !automatic ||
+      !fight?.companion ||
+      !world?.remaining ||
+      job ||
+      busy ||
+      problem ||
+      attempted.current === stamp
+    )
+      return;
+    const timer = window.setTimeout(resolveTurn, 1300);
+    return () => clearTimeout(timer);
+  }, [automatic, stamp, world, busy, job, problem]);
   if (!local)
     return (
       <>
@@ -186,13 +231,6 @@ export function Live({
         </p>
       </>
     );
-  const fight = world?.fight;
-  const turnPath =
-    fight?.phase === "not_started"
-      ? "/initiative"
-      : fight?.monster
-        ? "/monster"
-        : "/advance";
   return (
     <section className="online">
       <strong>
@@ -241,6 +279,7 @@ export function Live({
         <Cast
           l={l}
           world={world}
+          canGift={actor?.gift}
           order={
             busy || job || draft.trim() || !valid || world.fight
               ? undefined
@@ -281,37 +320,40 @@ export function Live({
       )}
       {fight && world && (
         <article>
+          <label>
+            <input
+              type="checkbox"
+              checked={automatic}
+              onChange={(e) => auto(e.target.checked)}
+            />
+            {t("Giliran rekan otomatis", "Auto companion turns")}
+          </label>
+          <br />
           {fight.name} · {t("Ronde", "Round")} {fight.round} ·{" "}
           {fight.actors
-            ?.map((name, i) => (i === fight.turn ? "✦ " + name : name))
+            ?.map(
+              (name, i) =>
+                (i === fight.turn ? "✦ " : "") +
+                name +
+                (fight.initiative?.[i] ? " (" + fight.initiative[i] + ")" : ""),
+            )
             .join(", ")}
           <button
             disabled={
-              busy || !!job || (turnPath === "/monster" && !world.remaining)
+              busy ||
+              !!job ||
+              ((turnPath === "/monster" || turnPath === "/companion") &&
+                !world.remaining)
             }
-            onClick={() =>
-              run(async () => {
-                R(undefined);
-                mark(false);
-                try {
-                  R(
-                    await request<Outcome>(turnPath, {
-                      ...fight,
-                      campaign: world.campaign,
-                      session_id: world.session,
-                    }),
-                  );
-                } finally {
-                  await sync();
-                }
-              })
-            }
+            onClick={resolveTurn}
           >
-            {turnPath === "/initiative"
-              ? t("Gulir inisiatif", "Roll initiative")
-              : turnPath === "/advance"
-                ? t("Akhiri giliran", "End turn")
-                : t("Proses giliran monster", "Resolve monster turn")}
+            {turnPath === "/companion"
+              ? t("Proses giliran rekan", "Resolve companion turn")
+              : turnPath === "/initiative"
+                ? t("Gulir inisiatif", "Roll initiative")
+                : turnPath === "/advance"
+                  ? t("Akhiri giliran", "End turn")
+                  : t("Proses giliran monster", "Resolve monster turn")}
           </button>
         </article>
       )}
@@ -414,7 +456,13 @@ export function Live({
           />
           <button
             className="primary"
-            disabled={busy || !draft.trim() || !valid || !world.remaining}
+            disabled={
+              busy ||
+              !!fight?.companion ||
+              !draft.trim() ||
+              !valid ||
+              !world.remaining
+            }
             onClick={() => run(send)}
           >
             {job

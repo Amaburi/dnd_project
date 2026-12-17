@@ -401,6 +401,23 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 	life := cast.Open(req.World.Life, roster)
 	recent += life.Context()
 	companion, reply := life.Command(req.Input)
+	if name, ok := strings.CutPrefix(strings.TrimSpace(req.Input), "/hadiah "); ok && fight == nil {
+		if item, found := life.Gift(name, actor); found {
+			if err := s.consume(ctx, req, actor, item); err != nil {
+				return nil, err
+			}
+			companion, reply = name, "Terima kasih untuk ramuanmu."
+		}
+	}
+	if cast.IsOrder(req.Input) && fight == nil && s.Encounters != nil {
+		active, err := s.Encounters.GetActiveEncounter(ctx, req.CampaignID)
+		if err != nil {
+			return nil, err
+		}
+		if active != nil && active.CombatState.Phase == models.PhaseActive {
+			companion = ""
+		}
+	}
 	if cast.IsOrder(req.Input) && (companion == "" || fight != nil) {
 		result.NeedsClarification = true
 		result.Clarification = "Pilih rekan yang tersedia di luar pertarungan."
@@ -881,7 +898,7 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		narration = fromNarrative(prose)
 	}
 
-	if fight != nil && (result.Attack != nil || parsed.Intent.Action == models.IntentCombatAction || parsed.Intent.Action == models.IntentCastSpell) && len(life.Party) > 0 {
+	if fight != nil && !fight.encounter.HasCompanions() && (result.Attack != nil || parsed.Intent.Action == models.IntentCombatAction || parsed.Intent.Action == models.IntentCastSpell) && len(life.Party) > 0 {
 		if current, ok := fight.tracker.Current(); ok && current.CombatantID == fight.actor.CombatantID {
 			var foe *models.Combatant
 			var monster *models.Monster

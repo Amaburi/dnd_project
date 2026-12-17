@@ -40,6 +40,7 @@ func Open(saved *models.SocialLife, roster []*models.NPC) *Life {
 			if c != nil {
 				copy := *c
 				copy.Pack = maps.Clone(c.Pack)
+				migrate(&copy)
 				l.Squad[name] = &copy
 			}
 		}
@@ -112,6 +113,9 @@ func (l *Life) Context() string {
 // Commands originate in the directory. Ordinary conversation cannot add a party member.
 func (l *Life) Command(input string) (string, string) {
 	verb, name, ok := strings.Cut(strings.TrimSpace(input), " ")
+	if ok && (verb == "/tukar" || verb == "/beri") {
+		return l.exchange(verb, name)
+	}
 	if ok && (verb == "/ritual" || verb == "/perintah" || verb == "/rawat") {
 		return l.special(verb, name)
 	}
