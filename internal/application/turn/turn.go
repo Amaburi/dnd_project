@@ -398,15 +398,28 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		}
 	}
 
-	parsed, err := s.narrator.ExtractIntent(ctx, &ai.IntentRequest{
-		PlayerInput: req.Input,
-		Options:     s.optionsWithAllies(actor, targets, npcNames, interactables, exits, allies),
-		Situation:   situationFrom(session, recent),
-	})
-	if err != nil {
-		return nil, err
+	life := cast.Open(req.World.Life, roster)
+	recent += life.Context()
+	companion, reply := life.Command(req.Input)
+	if (strings.HasPrefix(strings.TrimSpace(req.Input), "/ajak ") || strings.HasPrefix(strings.TrimSpace(req.Input), "/pisah ")) && (companion == "" || fight != nil) {
+		result.NeedsClarification = true
+		result.Clarification = "Pilih rekan yang tersedia di luar pertarungan."
+		return result, nil
 	}
+	parsed := &ai.IntentResponse{}
+	if companion != "" {
+		parsed.Intent = models.Intent{Action: models.IntentTalk, Target: companion}
+	} else {
+		parsed, err = s.narrator.ExtractIntent(ctx, &ai.IntentRequest{
+			PlayerInput: req.Input,
+			Options:     s.optionsWithAllies(actor, targets, npcNames, interactables, exits, allies),
+			Situation:   situationFrom(session, recent),
+		})
+		if err != nil {
+			return nil, err
+		}
 
+	}
 	if target, ok := byName[strings.ToLower(strings.TrimSpace(parsed.Intent.Target))]; ok && target == nil {
 		parsed.Intent = parsed.Intent.AsUnclear("Multiple creatures share this name. Give them distinct names before targeting one.")
 	}
@@ -811,6 +824,12 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 
 		if npc != nil {
 			fact.Before = npc.Disposition
+			if companion != "" {
+				narration = &ai.NarrationResponse{Text: reply}
+				eventType = "dialogue"
+				result.NPC = npc
+				break
+			}
 			spoken, err := s.narrator.GenerateNPCDialogue(ctx, &ai.NPCDialogueRequest{
 				NPC: npc, SpeakerName: actor.Name,
 				PlayerMessage: req.Input,
@@ -920,6 +939,14 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 	for _, receiver := range heard {
 		peer := receiver
 		s.stage(func(sc context.Context) error { return s.NPCs.SaveMemory(sc, req.CampaignID, peer) })
+	}
+	if writer, ok := s.NPCs.(interface {
+		CreateNPC(context.Context, *models.NPC) error
+	}); ok {
+		visitor := life.Step(&next, result.NPC, fact.Outcome, req.CampaignID)
+		if visitor != nil {
+			s.stage(func(sc context.Context) error { return writer.CreateNPC(sc, visitor) })
+		}
 	}
 	event.WorldTick, event.WorldChanges, event.WorldAfter = next.Tick, append(changeset, civicEvents...), &next
 	if err := s.events.CommitTurn(ctx, req.Version, event, s.writes); err != nil {

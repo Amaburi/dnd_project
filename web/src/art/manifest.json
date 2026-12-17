@@ -672,5 +672,77 @@
       1672,
       941
     ]
+  },
+  {
+    "id": "council113",
+    "path": "src/art/council113.webp",
+    "version": 1,
+    "role": "NPC portrait",
+    "source": "Original generated artwork for Ashwoven 1.1.3",
+    "sha256": "af97b22b59d917e7bc53778267369f46c0b473eb5582ca4450c9465a8face1b6",
+    "size": [
+      896,
+      896
+    ],
+    "alpha": true,
+    "grid": [
+      4,
+      4
+    ],
+    "anchor": "center",
+    "cells": [
+      "Ranu neutral",
+      "Ranu happy",
+      "Ranu angry",
+      "Ranu sad",
+      "Ranu embarrassed",
+      "Ranu injured",
+      "Ranu affectionate",
+      "Ranu terrified",
+      "Mira neutral",
+      "Mira happy",
+      "Mira angry",
+      "Mira sad",
+      "Mira embarrassed",
+      "Mira injured",
+      "Mira affectionate",
+      "Mira terrified"
+    ]
+  },
+  {
+    "id": "myth113",
+    "path": "src/art/myth113.webp",
+    "version": 1,
+    "role": "NPC portrait",
+    "source": "Original generated artwork for Ashwoven 1.1.3",
+    "sha256": "3eca8848996f987d2149be9c9ece1ab8120562ed9102015ebadb73acf102b7b4",
+    "size": [
+      896,
+      896
+    ],
+    "alpha": true,
+    "grid": [
+      4,
+      4
+    ],
+    "anchor": "center",
+    "cells": [
+      "Varos neutral",
+      "Varos happy",
+      "Varos angry",
+      "Varos sad",
+      "Varos embarrassed",
+      "Varos injured",
+      "Varos affectionate",
+      "Varos terrified",
+      "Ilya neutral",
+      "Ilya happy",
+      "Ilya angry",
+      "Ilya sad",
+      "Ilya embarrassed",
+      "Ilya injured",
+      "Ilya affectionate",
+      "Ilya terrified"
+    ]
   }
 ]

@@ -241,6 +241,14 @@ export function Live({
         <Cast
           l={l}
           world={world}
+          order={
+            busy || job || draft.trim() || !valid || world.fight
+              ? undefined
+              : (command) => {
+                  D(command);
+                  document.getElementById("live-action")?.focus();
+                }
+          }
           talk={
             busy || job
               ? undefined
