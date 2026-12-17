@@ -121,6 +121,7 @@ func (h *CombatHandler) CreateEncounter(c *gin.Context) {
 		badRequest(c, "add combatants through the campaign combatants endpoint")
 		return
 	}
+	encounter.Dynamic, encounter.Royal = false, false
 	encounter.CampaignID = campaignID
 
 	session, err := h.sessions.GetActiveSession(c.Request.Context(), campaignID)

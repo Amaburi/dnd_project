@@ -1,4 +1,5 @@
 export type World = {
+  opponents?: string[];
   visitors?: {
     name: string;
     role: string;
@@ -8,6 +9,10 @@ export type World = {
   }[];
   world: {
     life?: {
+      chest?: number;
+      partners?: Record<string, string>;
+      dissent?: Record<string, number>;
+      absent?: Record<string, number>;
       squad?: Record<
         string,
         {
@@ -89,6 +94,8 @@ export type World = {
     disposition: number;
   }[];
   fight?: {
+    dynamic?: boolean;
+    foes?: { name: string; hp: number; max: number }[];
     phase: string;
     monster: boolean;
     companion?: boolean;

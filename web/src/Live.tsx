@@ -173,6 +173,11 @@ export function Live({
     await sync(false);
   }
   const fight = world?.fight;
+  function prepareCombat(input: string) {
+    D(input);
+    document.getElementById("live-action")?.focus();
+  }
+  const canDraft = valid && !busy && !job && !draft.trim();
   const turnPath =
     fight?.phase === "not_started"
       ? "/initiative"
@@ -318,6 +323,26 @@ export function Live({
           ))}
         </details>
       )}
+      {world?.session && world.opponents && !fight && (
+        <details className="residents skirmish">
+          <summary>{t("Mulai bentrokan", "Start encounter")}</summary>
+          <small>
+            {t(
+              "Pilih lawan lalu kirim aksi. Serangan pertama memicu inisiatif. Menyerang pengawal menurunkan reputasi.",
+              "Choose a foe and send the action to roll initiative. Attacking guards costs reputation.",
+            )}
+          </small>
+          {world.opponents.map((n) => (
+            <button
+              key={n}
+              disabled={!canDraft}
+              onClick={() => prepareCombat("/serang " + n)}
+            >
+              {n}
+            </button>
+          ))}
+        </details>
+      )}
       {fight && world && (
         <article>
           <label>
@@ -338,6 +363,28 @@ export function Live({
                 (fight.initiative?.[i] ? " (" + fight.initiative[i] + ")" : ""),
             )
             .join(", ")}
+          {fight.dynamic && (
+            <div className="skirmish">
+              {fight.foes?.map((f) => (
+                <button
+                  key={f.name}
+                  disabled={!canDraft || turnPath !== "/advance"}
+                  onClick={() => prepareCombat("/serang " + f.name)}
+                >
+                  {t("Serang ", "Attack ")}
+                  {f.name} · {f.hp}/{f.max} HP
+                </button>
+              ))}
+              {!!fight.foes?.length && (
+                <button
+                  disabled={!canDraft || turnPath !== "/advance"}
+                  onClick={() => prepareCombat("/mundur")}
+                >
+                  {t("Mundur", "Retreat")}
+                </button>
+              )}
+            </div>
+          )}
           <button
             disabled={
               busy ||

@@ -181,6 +181,7 @@ func NewService(
 
 // Request is one player action.
 type Request struct {
+	Ashwoven        bool
 	World           models.WorldState
 	Version         int64
 	ActionKey       string
@@ -386,6 +387,9 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		if m.HitPoints.Current <= 0 {
 			continue // the dead are not targets
 		}
+		if fight != nil && fight.encounter.Dynamic && fight.combatant(m.MonsterID) == nil {
+			continue
+		}
 		if fight.isOut(m.MonsterID) {
 			continue // nor is a creature that has fled the fight
 		}
@@ -398,6 +402,16 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		}
 	}
 
+	var candidate *models.Monster
+	if req.Ashwoven && fight == nil {
+		if m, ok := mentioned(req.Input); ok {
+			key := strings.ToLower(m.Name)
+			if _, exists := byName[key]; !exists {
+				candidate = &m
+				targets = append(targets, m.Name)
+			}
+		}
+	}
 	life := cast.Open(req.World.Life, roster)
 	recent += life.Context()
 	companion, reply := life.Command(req.Input)
@@ -424,7 +438,30 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		return result, nil
 	}
 	parsed := &ai.IntentResponse{}
-	if companion != "" {
+	input := strings.TrimSpace(req.Input)
+	retreat := req.Ashwoven && input == "/mundur"
+	if retreat {
+		if fight == nil || !fight.encounter.Dynamic {
+			return &Result{Session: session.SessionID, NeedsClarification: true, Clarification: "Tidak ada bentrokan dinamis."}, nil
+		}
+		if _, done := fight.tracker.Outcome(); done {
+			return &Result{Session: session.SessionID, NeedsClarification: true, Clarification: "Pertarungan selesai. Akhiri giliran."}, nil
+		}
+		current, ok := fight.tracker.Current()
+		if !ok || current.CombatantID != fight.actor.CombatantID {
+			return &Result{Session: session.SessionID, NeedsClarification: true, Clarification: "Tunggu giliranmu."}, nil
+		}
+		if can, _ := fight.actor.CanMove(); !can {
+			return &Result{Session: session.SessionID, NeedsClarification: true, Clarification: "Kau belum bisa bergerak."}, nil
+		}
+		parsed.Intent = models.Intent{Action: models.IntentCombatAction, CombatAction: models.CombatDisengage}
+	} else if req.Ashwoven && strings.HasPrefix(input, "/serang ") {
+		target := strings.TrimSpace(strings.TrimPrefix(input, "/serang "))
+		if m, ok := mentioned(target); ok && byName[strings.ToLower(target)] == nil {
+			target = m.Name
+		}
+		parsed.Intent = models.Intent{Action: models.IntentAttack, Target: target}
+	} else if companion != "" {
 		parsed.Intent = models.Intent{Action: models.IntentTalk, Target: companion}
 	} else {
 		parsed, err = s.narrator.ExtractIntent(ctx, &ai.IntentRequest{
@@ -501,8 +538,40 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		changes   models.GameStateChanges
 	)
 
+	opening, provoked := false, false
 	switch parsed.Intent.Action {
 	case models.IntentAttack:
+		if req.Ashwoven && fight == nil {
+			foe := byName[strings.ToLower(strings.TrimSpace(parsed.Intent.Target))]
+			if candidate != nil && strings.EqualFold(candidate.Name, parsed.Intent.Target) {
+				foe = candidate
+			}
+			if foe == nil {
+				return &Result{Session: session.SessionID, NeedsClarification: true, Clarification: "Pilih satu musuh dari katalog atau campaign."}, nil
+			}
+			if s.Encounters == nil {
+				return nil, models.Invalid("missing encounters")
+			}
+			active, err := s.Encounters.GetActiveEncounter(ctx, req.CampaignID)
+			if err != nil {
+				return nil, err
+			}
+			if active != nil {
+				return &Result{Session: session.SessionID, NeedsClarification: true, Clarification: "Selesaikan encounter aktif terlebih dahulu."}, nil
+			}
+			text, err := s.startBattle(ctx, req, session.SessionID, actor, life, location, foe, foe == candidate, byName)
+			if err != nil {
+				return nil, err
+			}
+			opening = true
+			provoked = foe.Name == royal
+			narration = &ai.NarrationResponse{Text: text}
+			eventType = "combat_action"
+			break
+		}
+		if req.Ashwoven && fight != nil && byName[strings.ToLower(parsed.Intent.Target)] == nil {
+			return &Result{Session: session.SessionID, NeedsClarification: true, Clarification: "Pilih lawan aktif."}, nil
+		}
 		if m := parsed.Intent.Maneuver; m == models.ManeuverGrapple || m == models.ManeuverShoveProne || m == models.ManeuverShoveAway {
 			contest, target, err := s.resolveManeuver(req, actor, parsed.Intent, fight, byName)
 			if err != nil {
@@ -544,6 +613,10 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		result.Attack = attack
 		eventType = "combat_action"
 		changes = attackChanges(attack, target)
+		if req.Ashwoven && fight != nil && fight.encounter.Dynamic && strings.HasPrefix(input, "/serang ") {
+			narration = &ai.NarrationResponse{Text: attack.Summary()}
+			break
+		}
 
 		narration, err = s.narrator.NarrateAction(ctx, &ai.NarrationRequest{
 			Facts: attack.Facts(), Context: sceneWith(req.Scene, recent), Style: req.Style,
@@ -732,6 +805,16 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		}
 
 	case models.IntentCombatAction:
+		if retreat {
+			if err := fight.spend(models.CostAction); err != nil {
+				return nil, err
+			}
+			fight.tracker.End("escape")
+			s.stageEncounter(req.CampaignID, fight)
+			narration = &ai.NarrationResponse{Text: "Rombonganmu mundur. Musuh yang selamat masih mengingat bentrokan ini."}
+			eventType = "combat_action"
+			break
+		}
 		if parsed.Intent.CombatAction == models.CombatEscape && fight != nil {
 			escape, refusal, err := s.resolveEscape(ctx, req, actor, fight, byName, party)
 			if err != nil {
@@ -826,6 +909,9 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		narration = fromNarrative(prose)
 
 	case models.IntentTalk:
+		if life.Away(parsed.Intent.Target) {
+			return &Result{Session: session.SessionID, NeedsClarification: true, Clarification: "Rekan ini sedang meninggalkan kemah."}, nil
+		}
 		// Talking to a named NPC is a conversation with someone who remembers
 		// the party. Talking to no one in particular is still just narration.
 		if companion != "" && life.Changed[companion] == models.NPCAlive {
@@ -969,6 +1055,16 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 	fact.Outcome = parsed.Intent.NPCOutcome
 	fact.Discovery = result.Interaction != nil && result.Interaction.Succeeded && len(result.Interaction.Discovered) > 0
 	next, changeset := req.World.Advance(fact)
+	if provoked {
+		next.Watch = max(-100, next.Watch-20)
+		next.Locals = max(-100, next.Locals-5)
+	}
+	if retreat && fight.encounter.Royal {
+		next.Watch = max(-100, next.Watch-5)
+	}
+	if req.Ashwoven {
+		life.Autonomy(&next, opening || fight != nil, provoked, retreat)
+	}
 	for _, change := range changeset {
 		if change.Kind == "endorsement" && result.NPC != nil {
 			result.NPC.Endorsed = true
@@ -1041,6 +1137,10 @@ func (s *Service) resolveAttack(
 	}
 
 	weapon, err := weaponFor(actor, intent.Weapon)
+	if err != nil && req.Ashwoven && f != nil && f.encounter.Dynamic && len(actor.Equipment.Weapons) == 0 {
+		weapon = models.InventoryItem{Name: "Tinju", Key: "unarmed", Kind: models.ItemWeapon, Weapon: &models.WeaponProperties{Category: models.WeaponSimple, DamageDice: "1", DamageType: models.DamageBludgeoning}}
+		err = nil
+	}
 	if err != nil {
 		return nil, nil, models.InventoryItem{}, err
 	}

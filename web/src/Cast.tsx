@@ -161,6 +161,28 @@ export function Cast({
                 "Invite companions from Residents.",
               )}
           </p>
+          {!!life?.chest && (
+            <button
+              disabled={!order || !life.party?.length}
+              onClick={() => order?.("/bagi")}
+            >
+              {t("Bagi jarahan", "Share loot")} · {life.chest}{" "}
+              {t("emas", "gold")}
+            </button>
+          )}
+          {Object.entries(life?.absent ?? {}).map(([who, tick]) => (
+            <p key={who}>
+              {who} · {t("Kembali mulai giliran ", "Returns from turn ")}
+              {tick} {t("jika reputasi penjaga ≥ 0", "if watch ≥ 0")}
+            </p>
+          ))}
+          {Object.entries(life?.partners ?? {})
+            .filter(([a, b]) => a < b)
+            .map(([a, b]) => (
+              <p key={a}>
+                ♡ {a} · {b}
+              </p>
+            ))}
           {Object.entries(life?.squad ?? {}).map(([who, c]) => {
             const dead = c.soul !== "alive";
             if (!dead && !life?.party?.includes(who)) return null;
@@ -170,6 +192,15 @@ export function Cast({
                 <strong>
                   {who} · HP {c.hp}/{c.max} · AC {c.ac}
                 </strong>
+                {!!life?.dissent?.[who] && (
+                  <small>
+                    {t(
+                      "Keberatan terhadap serangan penjaga",
+                      "Objections to attacking guards",
+                    )}{" "}
+                    · {life.dissent[who]}
+                  </small>
+                )}
                 <progress max={c.max} value={c.hp} />
                 <small>
                   {c.weapon} · {c.armor} · {c.offhand} · {c.charm} · {c.skill} ·{" "}

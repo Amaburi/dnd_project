@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.1.5
+# Ashwoven · Menara Pasang 1.1.6
 
 Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
 
@@ -221,3 +221,16 @@ Di luar combat, buka Rombongan & kabar dengan kolom aksi kosong. Rekrut dua reka
 - `/hadiah Suri` memakai satu potion_of_healing biasa dari inventaris pemain aktif bila tersedia. Senjata dan zirah hanya dapat dipertukarkan antarrekan.
 
 Setiap kit awal memperoleh lima emas. Kit lama dilengkapi saat giliran berikutnya tersimpan tanpa mengisi ulang ramuan atau perban.
+
+## Bentrokan dinamis dan otonomi rekan · 1.1.6
+
+Berlaku untuk Sesi AI di campaign yang dibuat dengan npm run campaign (created_by bernilai ashwoven-local). Gunakan backend dan web versi yang sama. Tidak perlu membuat encounter manual. Campaign baru membekali Nara dengan rapier. Karakter lama tanpa senjata dapat menyerang dengan tangan kosong.
+
+1. Mulai sesi. Ketik "Aku menyerang pengawal kerajaan" atau pilih Mulai bentrokan → Pengawal Kerajaan → Kirim aksi. Panel menawarkan 12 jenis monster katalog dan satu jenis pengawal. Teks bebas menggunakan parser provider. Nama musuh harus dikenali. Melihat lawan saja tidak memicu pertarungan bila parser mengklasifikasikannya sebagai pengamatan.
+2. Deklarasi pertama membuat encounter dan menggulir inisiatif tanpa damage. Rekan aktif ikut serta. Saat giliran pemain, pilih Serang untuk menyiapkan perintah lalu kirim. Perintah eksplisit seperti `/serang Goblin` memakai resolusi lokal. Akhiri giliran untuk meneruskan urutan dan menetapkan kemenangan. Proses giliran monster melalui tombol seperti biasa.
+3. Pilih Mundur atau kirim `/mundur` ketika bisa bergerak dan masih memiliki aksi. Mundur tidak menghasilkan jarahan. HP musuh yang bertahan tersimpan di campaign. Identitas lawan belum dibedakan per lokasi.
+4. Menyerang pengawal mengurangi reputasi penjaga 20 dan warga 5. Mundur dari pengawal mengurangi reputasi penjaga lagi sebesar 5. Mulai reputasi penjaga −20, patroli turut membela pengawal dalam bentrokan berikutnya.
+
+Setelah menang dengan rekan yang masih hidup, peti kelompok mendapat enam emas. Pilih Bagi jarahan atau kirim `/bagi` untuk membagi rata kepada anggota aktif. Sisa pembagian tetap di peti. Setiap kelipatan dua giliran di luar combat, satu rekan dapat membeli perban, ramuan atau peningkatan zirah dari emasnya sendiri. Setiap kelipatan tiga giliran, dua tokoh dapat bercakap atau berselisih. Kedekatan minimal 40 dapat memicu pasangan dewasa eksklusif. Sistem ini terpisah dari relasi pemain di mode offline.
+
+Rekan yang keberatan dua kali atas serangan terhadap pengawal pergi ketika ada giliran berikutnya di luar combat. Mereka dapat kembali ke kemah setelah empat giliran jika reputasi penjaga pulih ke nol atau lebih. Ajak ulang untuk memasukkan mereka ke party. Pengkhianatan permanen tetap terpisah. Aktivitas ini memakai aturan lokal dan berjalan saat giliran disimpan.

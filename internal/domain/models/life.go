@@ -2,6 +2,11 @@ package models
 
 // SocialLife is saved with the same revision as the turn that caused it.
 type SocialLife struct {
+	Chest      int                   `json:"chest" bson:"chest"`
+	Requested  int64                 `json:"-" bson:"requested"`
+	Partners   map[string]string     `json:"partners,omitempty" bson:"partners,omitempty"`
+	Dissent    map[string]int        `json:"dissent,omitempty" bson:"dissent,omitempty"`
+	Absent     map[string]int64      `json:"absent,omitempty" bson:"absent,omitempty"`
 	Squad      map[string]*Companion `json:"squad,omitempty" bson:"squad,omitempty"`
 	Speech     *Remark               `json:"speech,omitempty" bson:"speech,omitempty"`
 	LastRound  string                `json:"-" bson:"last_round,omitempty"`

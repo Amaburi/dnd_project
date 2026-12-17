@@ -118,6 +118,7 @@ func (h *ActionHandler) action(c *gin.Context, statusOnly bool) {
 	defer cancel()
 	result, err := h.turns.TakeAction(ctx, &turn.Request{
 		CampaignID: campaign.CampaignID,
+		Ashwoven:   campaign.CreatedBy == "ashwoven-local",
 		Version:    campaign.TurnVersion, World: campaign.World,
 		ActionKey: key, ExpectedSession: body.SessionID, RequestHash: fingerprint,
 		CharacterID: body.CharacterID,

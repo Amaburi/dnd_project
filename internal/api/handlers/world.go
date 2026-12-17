@@ -56,6 +56,13 @@ func (h *CampaignHandler) World(c *gin.Context) {
 	}
 	out := gin.H{"campaign": id.Hex(), "title": campaign.Title, "actors": actors, "history": models.NarrativeContext(events), "npcs": []gin.H{}}
 	out["world"] = campaign.World
+	if campaign.CreatedBy == "ashwoven-local" {
+		choices := []string{"Pengawal Kerajaan"}
+		for _, m := range models.SRDMonsters() {
+			choices = append(choices, m.Name)
+		}
+		out["opponents"] = choices
+	}
 	out["difficulty"] = gin.H{"persuasion": campaign.World.Difficulty(models.SkillPersuasion), "stealth": campaign.World.Difficulty(models.SkillStealth), "investigation": campaign.World.Difficulty(models.SkillInvestigation)}
 	if session != nil {
 		out["session"] = session.SessionID
@@ -83,6 +90,12 @@ func (h *CampaignHandler) World(c *gin.Context) {
 			for _, a := range fight.Combatants {
 				names = append(names, a.Name)
 			}
+			foes := []gin.H{}
+			for _, c := range fight.Combatants {
+				if c.SourceType == models.SourceMonster && !c.IsOut() && c.HitPoints.Current > 0 {
+					foes = append(foes, gin.H{"name": c.Name, "hp": c.HitPoints.Current, "max": c.HitPoints.Maximum})
+				}
+			}
 			monster := false
 			companion := false
 			initiative := []int{}
@@ -93,7 +106,7 @@ func (h *CampaignHandler) World(c *gin.Context) {
 				monster = fight.Combatants[i].SourceType == models.SourceMonster
 				companion = fight.Combatants[i].SourceType == models.SourceCompanion
 			}
-			out["fight"] = gin.H{"phase": fight.CombatState.Phase, "monster": monster, "companion": companion, "initiative": initiative, "id": fight.ID.Hex(), "name": fight.EncounterName, "round": fight.CombatState.Round, "turn": fight.CombatState.Turn, "actors": names}
+			out["fight"] = gin.H{"dynamic": fight.Dynamic, "foes": foes, "phase": fight.CombatState.Phase, "monster": monster, "companion": companion, "initiative": initiative, "id": fight.ID.Hex(), "name": fight.EncounterName, "round": fight.CombatState.Round, "turn": fight.CombatState.Turn, "actors": names}
 		}
 		people, err := h.npcRepo.GetNPCsByCampaign(ctx, key)
 		if err != nil {
@@ -108,7 +121,9 @@ func (h *CampaignHandler) World(c *gin.Context) {
 				visitors = append(visitors, gin.H{"name": n.Name, "role": n.Role, "race": n.Race, "goal": n.Motivations, "trait": n.Personality})
 			}
 			if ok, _ := n.CanConverse(); ok && (cast.Match(n) || cast.Visitor(n)) {
-				available = append(available, n.Name)
+				if campaign.World.Life == nil || campaign.World.Life.Absent[n.Name] == 0 {
+					available = append(available, n.Name)
+				}
 			}
 			if n.TimesMet == 0 && len(n.Memories) == 0 && !n.Seat().Valid() {
 				continue
