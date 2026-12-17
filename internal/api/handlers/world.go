@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"github.com/dnd-campaign/manager/internal/cast"
 	"github.com/dnd-campaign/manager/internal/domain/models"
 	"github.com/dnd-campaign/manager/internal/infrastructure/database/mongodb"
 	"github.com/gin-gonic/gin"
@@ -94,17 +95,25 @@ func (h *CampaignHandler) World(c *gin.Context) {
 			return
 		}
 		npcs := []gin.H{}
+		available := []string{}
 		for _, n := range people {
+			if ok, _ := n.CanConverse(); ok && cast.Match(n) {
+				available = append(available, n.Name)
+			}
 			if n.TimesMet == 0 && len(n.Memories) == 0 && !n.Seat().Valid() {
 				continue
 			}
 			entry := gin.H{"stand": n.PublicStand, "seat": n.Seat(), "news": n.News, "name": n.Name, "disposition": n.Disposition}
+			if secret := cast.Secret(n); secret != "" {
+				entry["secret"] = secret
+			}
 			if l := len(n.Memories); l > 0 {
 				entry["memory"] = n.Memories[l-1].Summary
 			}
 			npcs = append(npcs, entry)
 		}
 		out["npcs"] = npcs
+		out["available"] = available
 	}
 	c.JSON(200, out)
 }

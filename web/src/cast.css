@@ -1,0 +1,81 @@
+.residents {
+  padding: 12px;
+  border: 1px solid #ac905977;
+  background: linear-gradient(145deg, #10392f, #051d1b);
+  color: #f7e4b8;
+  margin: 12px 0;
+}
+.residents summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.residents :is(input, select) {
+  background: #06211f;
+  color: ivory;
+  border: 1px solid #94805a;
+  padding: 9px;
+  width: 100%;
+  font: inherit;
+  margin-top: 10px;
+}
+.residentsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(115px, 45%), 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.residents .residentsGrid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: start;
+  padding: 5px;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.residents .portrait {
+  width: min(100%, 145px);
+  float: none;
+  border-radius: 50%;
+  background-color: #103c34;
+}
+.residents small {
+  display: block;
+  line-height: 1.45;
+  font-size: 0.85em;
+  color: #d4ddca;
+}
+.residents .turnPage {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.residents .profile {
+  text-align: center;
+  margin: 12px auto;
+  max-width: 390px;
+}
+.residents .profile .cameo {
+  border: 1px solid #b49657;
+  border-radius: 50%;
+  margin: 12px auto;
+  width: min(185px, 85%);
+  background: radial-gradient(#457562, #052523);
+}
+.residents .cameo .portrait {
+  width: 100%;
+  margin: 0;
+}
+.residents h3 {
+  margin: 6px;
+  color: #f7dc98;
+}
+.residents .peer {
+  display: inline;
+  padding: 2px 6px;
+  color: #ffdf9d;
+}
+.residents .profile > button {
+  margin: 8px 0;
+}

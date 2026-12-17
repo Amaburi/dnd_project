@@ -18,8 +18,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/dnd-campaign/manager/internal/cast"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/dnd-campaign/manager/internal/application/memory"
 	"github.com/dnd-campaign/manager/internal/domain/models"
@@ -812,7 +814,7 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 			spoken, err := s.narrator.GenerateNPCDialogue(ctx, &ai.NPCDialogueRequest{
 				NPC: npc, SpeakerName: actor.Name,
 				PlayerMessage: req.Input,
-				Context:       sceneWith(req.Scene, recent) + " " + npc.SocialContext(),
+				Context:       sceneWith(req.Scene, recent) + " " + npc.SocialContext() + cast.Context(npc),
 			})
 			if err != nil {
 				return nil, err
@@ -1238,13 +1240,36 @@ func (s *Service) presentNPCs(ctx context.Context, req *Request) ([]string, []*m
 	if err != nil {
 		return nil, nil, err
 	}
-	names := make([]string, 0, len(npcs))
-	for _, npc := range npcs {
-		if ok, _ := npc.CanConverse(); ok {
-			names = append(names, npc.Name)
+	return promptNames(npcs, req.Input), npcs, nil
+}
+
+// Keep explicit targets first, then council members and recent contacts.
+// The unfiltered roster remains available to the social simulation.
+func promptNames(npcs []*models.NPC, input string) []string {
+	words := " " + strings.Join(strings.FieldsFunc(strings.ToLower(input), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ") + " "
+	var tiers [3][]string
+	for _, n := range npcs {
+		if ok, _ := n.CanConverse(); !ok {
+			continue
+		}
+		level := 2
+		if strings.Contains(words, " "+strings.ToLower(n.Name)+" ") {
+			level = 0
+		} else if n.Seat().Valid() {
+			level = 1
+		}
+		tiers[level] = append(tiers[level], n.Name)
+	}
+	var names []string
+	for _, tier := range tiers {
+		for _, name := range tier {
+			names = append(names, name)
+			if len(names) == 12 {
+				return names
+			}
 		}
 	}
-	return names, npcs, nil
+	return names
 }
 
 // findNPC resolves the person being spoken to.

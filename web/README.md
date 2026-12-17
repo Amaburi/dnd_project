@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.1.1
+# Ashwoven · Menara Pasang 1.1.2
 
 Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
 
@@ -166,3 +166,11 @@ Perintah ini dijalankan dari root repo dengan Go dan koneksi internet. MongoDB, 
 Flag `-live` mengizinkan hingga dua permintaan berpotensi berbayar tanpa retry otomatis. Default mengikuti model Groq saat pengembangan, llama-3.3-70b-versatile. Jika sudah tidak tersedia, berikan `-model` dengan ID model yang mendukung Chat Completions dan keluaran JSON. Untuk provider lain gunakan `-provider openai -model ID_MODEL` dengan OPENAI_API_KEY atau `-provider deepseek -model ID_MODEL` dengan DEEPSEEK_API_KEY. Perintah ini tidak membaca file .env dan tidak mengubah provider server.
 
 PASS berarti pemetaan aksi skill_check, persuasion, relief benar dan narasi kedua berisi teks. Total token mengikuti laporan provider. Ini pemeriksaan konektivitas dan kontrak dasar. Kualitas prosa, kemampuan mengingat lintas sesi dan biaya aktual memerlukan evaluasi terpisah. Tanpa flag live program berhenti sebelum mengirim permintaan.
+
+## Penduduk Menara Pasang · 1.1.2
+
+Jalankan build dari checkout repo lengkap. Direktori di Sesi AI membaca profil publik dari internal/cast/public.json. Detail cerita masih dalam bahasa Indonesia. Saat offline, gunakan pencarian, filter kelompok, tautan relasi, dan pratinjau delapan ekspresi. Beberapa tokoh berbagi atlas wajah. Kelompok Rekan menandai calon pendamping, tanpa otomatis mengubah anggota party.
+
+Campaign lokal baru mendapat 100 NPC melalui npm run campaign. Untuk campaign lama, jalankan server yang sudah diperbarui, lalu dari web dengan DND_API_TOKEN dan ASH_CAMPAIGN yang sesuai jalankan `npm run cast`. Impor melewati nama dan kursi dewan yang sudah terisi, termasuk NPC mati. Periksa jumlah yang ditambahkan. NPC kustom yang bentrok tetap dipertahankan dan profil presetnya bisa tidak tersedia.
+
+Mulai sesi server, buka Penduduk, cari Tika dan pilih Siapkan dialog. Tinjau teks sebelum mengirim. Direktori dapat menghubungi seluruh preset hidup selama sesi aktif tanpa batas jarak. Parser memprioritaskan nama yang disebut dan menerima maksimal 12 nama. Rahasia muncul mulai tiga pertemuan dan sikap +25. Data rahasia disimpan di source server sehingga siapa pun yang membuka repo dapat membaca spoiler.

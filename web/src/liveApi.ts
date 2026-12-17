@@ -46,7 +46,9 @@ export type World = {
     hp?: { current: number; maximum: number };
     items: string[];
   }[];
+  available?: string[];
   npcs: {
+    secret?: string;
     seat?: string;
     stand?: string;
     news?: { tick: number; source: string; outcome: string; impact: number };

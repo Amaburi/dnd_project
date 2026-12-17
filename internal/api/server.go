@@ -199,6 +199,7 @@ func (s *Server) setupRoutes() {
 
 		// NPCs. The people the party meets, and who remember them.
 		v1.POST("/campaigns/:id/npcs", s.npcHandler.CreateNPC)
+		v1.POST("/campaigns/:id/npcs/presets", s.npcHandler.InstallCast)
 		v1.GET("/campaigns/:id/npcs", s.npcHandler.ListNPCs)
 		v1.GET("/campaigns/:id/npcs/:npc_id", s.npcHandler.GetNPC)
 		v1.PUT("/campaigns/:id/npcs/:npc_id", s.npcHandler.UpdateNPC)

@@ -201,3 +201,24 @@ func (r *NPCRepository) DeleteNPCsByCampaign(ctx context.Context, campaignID str
 	}
 	return nil
 }
+
+// InstallResidents uses stable unique IDs so interrupted imports are resumable.
+func (r *NPCRepository) InstallResidents(ctx context.Context, residents []*models.NPC) (int64, error) {
+	writes := make([]mongo.WriteModel, 0, len(residents))
+	now := time.Now().UTC()
+	for _, n := range residents {
+		if err := n.Validate(); err != nil {
+			return 0, err
+		}
+		n.CreatedAt, n.UpdatedAt = now, now
+		writes = append(writes, mongo.NewUpdateOneModel().SetFilter(bson.M{"npc_id": n.NPCID, "campaign_id": n.CampaignID, "name": n.Name}).SetUpdate(bson.M{"$setOnInsert": n}).SetUpsert(true))
+	}
+	if len(writes) == 0 {
+		return 0, nil
+	}
+	result, err := r.collection().BulkWrite(ctx, writes)
+	if err != nil {
+		return 0, err
+	}
+	return result.UpsertedCount, nil
+}
