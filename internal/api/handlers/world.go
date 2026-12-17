@@ -56,6 +56,7 @@ func (h *CampaignHandler) World(c *gin.Context) {
 	}
 	out := gin.H{"campaign": id.Hex(), "title": campaign.Title, "actors": actors, "history": models.NarrativeContext(events), "npcs": []gin.H{}}
 	out["world"] = campaign.World
+	out["revision"] = campaign.TurnVersion
 	if campaign.CreatedBy == "ashwoven-local" {
 		choices := []string{"Pengawal Kerajaan"}
 		for _, m := range models.SRDMonsters() {
@@ -106,7 +107,7 @@ func (h *CampaignHandler) World(c *gin.Context) {
 				monster = fight.Combatants[i].SourceType == models.SourceMonster
 				companion = fight.Combatants[i].SourceType == models.SourceCompanion
 			}
-			out["fight"] = gin.H{"dynamic": fight.Dynamic, "foes": foes, "phase": fight.CombatState.Phase, "monster": monster, "companion": companion, "initiative": initiative, "id": fight.ID.Hex(), "name": fight.EncounterName, "round": fight.CombatState.Round, "turn": fight.CombatState.Turn, "actors": names}
+			out["fight"] = gin.H{"version": fight.Version, "dynamic": fight.Dynamic, "foes": foes, "phase": fight.CombatState.Phase, "monster": monster, "companion": companion, "initiative": initiative, "id": fight.ID.Hex(), "name": fight.EncounterName, "round": fight.CombatState.Round, "turn": fight.CombatState.Turn, "actors": names}
 		}
 		people, err := h.npcRepo.GetNPCsByCampaign(ctx, key)
 		if err != nil {

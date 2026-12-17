@@ -33,6 +33,8 @@ func NewActionHandler(turns *turn.Service, campaignRepo *mongodb.CampaignReposit
 
 // actionRequest is the body a client posts.
 type actionRequest struct {
+	Revision    *int64 `json:"revision,omitempty"`
+	Encounter   string `json:"encounter,omitempty" binding:"max=128"`
 	Tick        *int64 `json:"tick,omitempty"`
 	SessionID   string `json:"session_id" binding:"max=128"`
 	CharacterID string `json:"character_id" binding:"required"`
@@ -109,6 +111,10 @@ func (h *ActionHandler) action(c *gin.Context, statusOnly bool) {
 			return
 		}
 	}
+	if body.Revision != nil && *body.Revision != campaign.TurnVersion {
+		respondRepoError(c, models.ErrConflict)
+		return
+	}
 	if body.Tick != nil && *body.Tick != campaign.World.Tick {
 		respondRepoError(c, models.ErrConflict)
 		return
@@ -119,6 +125,7 @@ func (h *ActionHandler) action(c *gin.Context, statusOnly bool) {
 	result, err := h.turns.TakeAction(ctx, &turn.Request{
 		CampaignID: campaign.CampaignID,
 		Ashwoven:   campaign.CreatedBy == "ashwoven-local",
+		Encounter:  body.Encounter,
 		Version:    campaign.TurnVersion, World: campaign.World,
 		ActionKey: key, ExpectedSession: body.SessionID, RequestHash: fingerprint,
 		CharacterID: body.CharacterID,

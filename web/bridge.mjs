@@ -92,6 +92,7 @@ createServer(async (req, res) => {
     if (
       ![
         "/start",
+        "/hero",
         "/advance",
         "/initiative",
         "/monster",
@@ -118,6 +119,26 @@ createServer(async (req, res) => {
       if (writing) fail(409);
       writing = locked = true;
     }
+    if (path === "/hero") {
+      const { name, race, variant, background } = b;
+      if (
+        ![name, race, variant, background, b.class].every(
+          (v) => typeof v === "string" && v.length <= 40,
+        )
+      )
+        fail(400);
+      if (await optional("/encounters/active")) fail(409);
+      return reply(
+        200,
+        await api("/heroes", {
+          name,
+          race,
+          variant,
+          background,
+          class: b.class,
+        }),
+      );
+    }
     if (path === "/start") {
       if (await optional("/sessions/active")) fail(409);
       const places = await api("/locations");
@@ -129,7 +150,15 @@ createServer(async (req, res) => {
       await api("/sessions/" + s.id + "/start", {});
       return reply(200);
     }
-    const { input, character_id, scene, session_id, tick } = b;
+    const {
+      input,
+      character_id,
+      scene,
+      session_id,
+      tick,
+      revision,
+      encounter,
+    } = b;
     if (typeof session_id !== "string" || !session_id) fail(400);
     if (["/monster", "/companion", "/advance", "/initiative"].includes(path)) {
       if (!/^[a-f0-9]{24}$/.test(b.id) || typeof b.id !== "string") fail(400);
@@ -138,6 +167,7 @@ createServer(async (req, res) => {
       if (
         active.session_id !== session_id ||
         fight.id !== b.id ||
+        (b.version !== undefined && (fight.version ?? 0) !== b.version) ||
         fight.combat_state.round !== b.round ||
         fight.combat_state.turn !== b.turn
       )
@@ -174,6 +204,11 @@ createServer(async (req, res) => {
     if (
       !/^[a-f0-9-]{36}$/.test(key || "") ||
       (tick !== undefined && (!Number.isSafeInteger(tick) || tick < 0)) ||
+      (revision !== undefined &&
+        (!Number.isSafeInteger(revision) || revision < 0)) ||
+      (encounter !== undefined &&
+        (typeof encounter !== "string" ||
+          !/^(none|[a-f0-9]{24}\/\d+)$/.test(encounter))) ||
       ![input, character_id, scene].every((v) => typeof v === "string") ||
       !input.trim() ||
       input.length > 4096 ||
@@ -188,7 +223,11 @@ createServer(async (req, res) => {
     return reply(
       200,
       outcome(
-        await api(path, { input, character_id, scene, session_id, tick }, key),
+        await api(
+          path,
+          { input, character_id, scene, session_id, tick, revision, encounter },
+          key,
+        ),
       ),
     );
   } catch (e) {

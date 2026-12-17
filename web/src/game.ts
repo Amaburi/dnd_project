@@ -107,6 +107,7 @@ export type Game = {
   camp?: Camp;
   tides?: Tides;
   ledger?: Ledger;
+  live?: { campaign: string; actor: string };
   notes?: string[];
   sex?: "f" | "m";
   realm?: Realm;
@@ -232,18 +233,43 @@ export function step(
   return t;
 }
 export function read(slot: string): Game | null {
-  const raw =
-    localStorage.getItem("ashwoven.9." + slot) ??
-    localStorage.getItem("ashwoven.8." + slot) ??
-    localStorage.getItem("ashwoven.7." + slot) ??
-    localStorage.getItem("ashwoven.6." + slot) ??
-    localStorage.getItem("ashwoven.5." + slot) ??
-    localStorage.getItem("ashwoven.4." + slot) ??
-    localStorage.getItem("ashwoven.3." + slot) ??
-    localStorage.getItem("ashwoven.2." + slot) ??
-    localStorage.getItem("ashwoven.1." + slot);
-  if (!raw) return null;
-  return decode(raw);
+  let invalid = false;
+  for (const version of [9, "backup", 8, 7, 6, 5, 4, 3, 2, 1]) {
+    const raw = localStorage.getItem("ashwoven." + version + "." + slot);
+    if (raw === null) continue;
+    try {
+      return decode(raw);
+    } catch {
+      invalid = true;
+    }
+  }
+  if (invalid) throw Error("Invalid save");
+  return null;
+}
+export function writeSave(g: Game, slot: string) {
+  const key = "ashwoven.9." + slot,
+    backup = "ashwoven.backup." + slot,
+    raw = JSON.stringify(g);
+  decode(raw);
+  const old = localStorage.getItem(key);
+  if (old === raw) return;
+  if (old) {
+    try {
+      decode(old);
+      localStorage.setItem(backup, old);
+    } catch {
+      /* Invalid or too large. Keep the current backup. */
+    }
+  }
+  try {
+    localStorage.setItem(key, raw);
+  } catch (e) {
+    if (!(e instanceof DOMException && e.name === "QuotaExceededError" && old))
+      throw e;
+    decode(old);
+    localStorage.removeItem(backup);
+    localStorage.setItem(key, raw);
+  }
 }
 export function heal(g: Game): Game {
   if (g.hp <= 0 || g.hp >= 12 || g.potions <= 0) return g;
@@ -280,6 +306,11 @@ export function decode(raw: string): Game {
     (g.camp !== undefined && (g.scene !== "end" || !validCamp(g.camp))) ||
     (g.tides !== undefined && !validTides(g.tides, g)) ||
     (g.ledger !== undefined && (g.scene !== "end" || !validLedger(g.ledger))) ||
+    (g.live !== undefined &&
+      (!g.live ||
+        ![g.live.actor, g.live.campaign].every(
+          (x) => typeof x === "string" && /^[a-f0-9]{24}$/.test(x),
+        ))) ||
     (g.notes !== undefined &&
       (!Array.isArray(g.notes) ||
         g.notes.length > 8 ||

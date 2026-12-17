@@ -47,6 +47,7 @@ import {
   start,
   step,
   read,
+  writeSave,
   parse,
   atCamp,
   fighting,
@@ -127,7 +128,7 @@ function App() {
   }
   function persist(g: Game, key = "auto") {
     try {
-      localStorage.setItem("ashwoven.9." + key, JSON.stringify(g));
+      writeSave(g, key);
       if (key === "auto") setAuto(g);
       else setManual(g);
       E(false);
@@ -563,6 +564,19 @@ function App() {
           />
         ) : panel === "online" ? (
           <Live
+            hero={playing ? game : undefined}
+            bind={
+              playing
+                ? (live) => {
+                    const v = { ...game, live };
+                    if (persist(v)) {
+                      G(v);
+                      return true;
+                    }
+                    return false;
+                  }
+                : undefined
+            }
             l={lang}
             summary={playing ? context(game) : undefined}
             pin={
@@ -575,8 +589,7 @@ function App() {
                         8,
                       ),
                     };
-                    G(v);
-                    persist(v);
+                    if (persist(v)) G(v);
                   }
                 : undefined
             }

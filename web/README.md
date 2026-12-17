@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.1.6
+# Ashwoven · Menara Pasang 1.1.7
 
 Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
 
@@ -63,7 +63,7 @@ Buka http://127.0.0.1:4173 kemudian Sesi AI. Mulai sesi bila diperlukan. Coba �
 
 Batas bridge menghitung percobaan aksi pemain dan monster per proses, termasuk retry. Mulai ulang mereset penghitung. Satu aksi dapat memicu beberapa panggilan provider. Biaya adalah estimasi dari pricing di configs/config.yaml. Gunakan batas provider untuk mengendalikan tagihan. Pengetesan otomatis memakai stub dan server HTTP simulasi tanpa tagihan.
 
-Aksi pemain yang belum pasti disimpan dalam sessionStorage tab sampai dikonfirmasi atau dilupakan. Jangan tutup tab selagi menunggu. Setelah reload status diperiksa tanpa mengirim ulang. Jika masih belum jelas, cek riwayat sebelum retry dengan ID sama. Server mencocokkan payload dan sesi pada event yang sudah tersimpan. Kehilangan respons sebelum commit, klarifikasi tanpa event, dan aksi monster tidak memiliki jaminan pemulihan yang sama. Tab lain dapat melihat progres lewat Cek riwayat.
+Aksi pemain yang belum pasti disimpan di localStorage browser sampai dikonfirmasi atau dilupakan. Setelah reload status diperiksa tanpa mengirim ulang. Jika masih belum jelas, cek riwayat sebelum retry dengan ID sama. Server mencocokkan payload dan sesi pada event yang sudah tersimpan. Kehilangan respons sebelum commit, klarifikasi tanpa event, dan aksi monster tidak memiliki jaminan pemulihan yang sama. Tab lain dapat melihat progres lewat Cek riwayat.
 
 ## Pengujian integrasi
 
@@ -234,3 +234,11 @@ Berlaku untuk Sesi AI di campaign yang dibuat dengan npm run campaign (created_b
 Setelah menang dengan rekan yang masih hidup, peti kelompok mendapat enam emas. Pilih Bagi jarahan atau kirim `/bagi` untuk membagi rata kepada anggota aktif. Sisa pembagian tetap di peti. Setiap kelipatan dua giliran di luar combat, satu rekan dapat membeli perban, ramuan atau peningkatan zirah dari emasnya sendiri. Setiap kelipatan tiga giliran, dua tokoh dapat bercakap atau berselisih. Kedekatan minimal 40 dapat memicu pasangan dewasa eksklusif. Sistem ini terpisah dari relasi pemain di mode offline.
 
 Rekan yang keberatan dua kali atas serangan terhadap pengawal pergi ketika ada giliran berikutnya di luar combat. Mereka dapat kembali ke kemah setelah empat giliran jika reputasi penjaga pulih ke nol atau lebih. Ajak ulang untuk memasukkan mereka ke party. Pengkhianatan permanen tetap terpisah. Aktivitas ini memakai aturan lokal dan berjalan saat giliran disimpan.
+
+## Melanjutkan petualangan · 1.1.7
+
+Buka save lokal, pilih Sesi AI lalu Hubungkan di luar pertarungan. Nama, ras, varian, latar belakang dan kelas menentukan identitas dalam campaign. Kombinasi yang sama membuka karakter server yang sama. Karakter baru memakai preset level 3 dengan subkelas pertama dan belati. HP, inventaris dan hasil tempur server terpisah dari save lokal. Pilih ringkasan untuk menyertakan konteks lokal.
+
+Browser memeriksa status aksi tertunda saat sesi dibuka kembali pada alamat dan profil yang sama. Jika giliran atau encounter berubah, cek riwayat sebelum melupakan aksi. Menghapus data situs juga menghapus tautan dan aksi tertunda. Save lokal menyimpan satu cadangan per slot jika ruang cukup dan mencoba membacanya ketika data utama rusak.
+
+Perintah rekan dan aksi tempur dinamis yang ditangani langsung melewati pembacaan riwayat AI. Target riwayat Ashwoven maksimal 800 token sebelum mempertahankan kejadian terbaru. Biaya aktual bergantung pada provider dan isi prompt lengkap.

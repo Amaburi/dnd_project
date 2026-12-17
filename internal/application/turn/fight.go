@@ -42,6 +42,9 @@ func (s *Service) loadFight(ctx context.Context, req *Request, actor *models.Cha
 		return nil, nil
 	}
 	encounter, err := s.Encounters.GetActiveEncounter(ctx, req.CampaignID)
+	if err == nil && req.Encounter != "" && req.Encounter != models.EncounterStamp(encounter) {
+		return nil, models.ErrConflict
+	}
 	if err != nil || encounter == nil {
 		return nil, err
 	}

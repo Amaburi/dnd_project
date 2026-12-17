@@ -181,6 +181,7 @@ func NewService(
 
 // Request is one player action.
 type Request struct {
+	Encounter       string
 	Ashwoven        bool
 	World           models.WorldState
 	Version         int64
@@ -348,9 +349,22 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 	// from "attack the other one". It is budgeted rather than dumped: an
 	// oversized request is refused whole, so an unbounded log would eventually
 	// cost the turn, not just the history.
-	remembered, err := s.Memory.Build(ctx, req.CampaignID)
-	if err != nil {
-		return nil, err
+	var remembered memory.Context
+	rawInput := strings.TrimSpace(req.Input)
+	localOnly := cast.IsOrder(rawInput) || req.Ashwoven && (rawInput == "/mundur" || strings.HasPrefix(rawInput, "/serang ") && (fight == nil || fight.encounter.Dynamic))
+	if !localOnly {
+		builder := s.Memory
+		if configured, ok := builder.(*memory.Service); ok && req.Ashwoven {
+			bounded := *configured
+			if bounded.Budget.MaxTokens > 800 {
+				bounded.Budget.MaxTokens = 800
+			}
+			builder = &bounded
+		}
+		remembered, err = builder.Build(ctx, req.CampaignID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	recent := remembered.Block()
 	if state := req.World.Context(); state != "" {

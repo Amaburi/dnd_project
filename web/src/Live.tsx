@@ -1,9 +1,12 @@
+import { classes, type Game } from "./game";
 import { Cast, Speaker } from "./Cast";
 import { WorldLedger } from "./WorldLedger";
 import { useEffect, useRef, useState } from "react";
 import { Die } from "./Die";
 import {
   pending,
+  matches,
+  stamp as encounterStamp,
   request,
   type Action,
   type Outcome,
@@ -12,9 +15,13 @@ import {
 export function Live({
   l,
   summary,
+  hero,
+  bind,
   pin,
 }: {
   l: number;
+  hero?: Game;
+  bind?: (v: NonNullable<Game["live"]>) => boolean;
   summary?: string;
   pin?: (line: string) => void;
 }) {
@@ -34,11 +41,7 @@ export function Live({
   const valid =
     !!actor &&
     !!world?.session &&
-    (!job ||
-      (job.session_id === world.session &&
-        (job.tick === undefined || job.tick === world.world.tick) &&
-        job.character_id === id &&
-        job.campaign === world.campaign));
+    (!job || (matches(job, world) && job.character_id === id));
   const line = [
     answer?.clarification ||
       answer?.narration ||
@@ -63,7 +66,13 @@ export function Live({
     I(
       (old) =>
         a?.character_id ||
-        (w.actors.some((v) => v.id === old) ? old : w.actors[0]?.id || ""),
+        (w.actors.some((v) => v.id === old)
+          ? old
+          : hero?.live
+            ? hero.live.campaign === w.campaign
+              ? hero.live.actor
+              : ""
+            : w.actors[0]?.id || ""),
     );
     J(a);
     if (!a) return;
@@ -76,8 +85,7 @@ export function Live({
         return;
       }
       P(
-        a.session_id !== w.session ||
-          (a.tick !== undefined && a.tick !== w.world.tick)
+        !matches(a, w)
           ? t(
               "Sesi atau giliran berubah. Aksi lama diblokir.",
               "Session or turn changed. Previous action blocked.",
@@ -120,10 +128,31 @@ export function Live({
   useEffect(() => {
     if (local) void run(() => sync());
   }, []);
+  async function safeSend() {
+    if (!navigator.locks || !world) return send();
+    await navigator.locks.request(
+      "ashwoven.action." + world.campaign,
+      { ifAvailable: true },
+      async (lock) => {
+        if (!lock) {
+          P(
+            t(
+              "Tab lain sedang mengirim aksi.",
+              "Another tab is sending an action.",
+            ),
+          );
+          return;
+        }
+        await send();
+      },
+    );
+  }
   async function send() {
     if (!valid || !world?.session || !draft.trim()) return;
     const a = job || {
       tick: world.world.tick,
+      revision: world.revision,
+      encounter: encounterStamp(world),
       campaign: world.campaign,
       session_id: world.session,
       character_id: id,
@@ -251,6 +280,58 @@ export function Live({
       <button disabled={busy} onClick={() => run(() => sync())}>
         {t("Cek riwayat", "Refresh history")}
       </button>
+      {hero && bind && world && (
+        <div>
+          {hero.live?.campaign === world.campaign &&
+          world.actors.some((v) => v.id === hero.live?.actor) ? (
+            <small>
+              {t("Karakter terhubung · ", "Linked hero · ")}
+              {hero.name}
+            </small>
+          ) : (
+            <>
+              <small>
+                {t(
+                  "Preset server level 3. HP dan barang lokal tetap terpisah.",
+                  "Level 3 server preset. Local HP and items stay separate.",
+                )}
+              </small>
+              <button
+                disabled={
+                  busy ||
+                  !!job ||
+                  !!world.fight ||
+                  !hero.hp ||
+                  !!hero.life?.soul ||
+                  !!hero.tides?.arena ||
+                  !!draft.trim()
+                }
+                onClick={() =>
+                  run(async () => {
+                    const r = await request<{ id: string }>("/hero", {
+                      campaign: world.campaign,
+                      name: hero.name,
+                      race: hero.race,
+                      variant: hero.variant,
+                      background: hero.background,
+                      class: classes[hero.role],
+                    });
+                    await sync();
+                    if (!bind({ actor: r.id, campaign: world.campaign }))
+                      throw Error("Save failed");
+                    I(r.id);
+                    R(undefined);
+                    S("");
+                  })
+                }
+              >
+                {t("Hubungkan ", "Link ")}
+                {hero.name}
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <p role="status">{busy ? t("Menunggu…", "Waiting…") : problem}</p>
       {world && !world.session && !job && (
         <button
@@ -510,7 +591,7 @@ export function Live({
               !valid ||
               !world.remaining
             }
-            onClick={() => run(send)}
+            onClick={() => run(safeSend)}
           >
             {job
               ? t("Coba dengan ID sama", "Retry same ID")
@@ -528,7 +609,10 @@ export function Live({
                 })
               }
             >
-              {t("Lupakan permintaan di tab ini", "Forget request in this tab")}
+              {t(
+                "Lupakan permintaan di browser ini",
+                "Forget request in this browser",
+              )}
             </button>
           )}
         </>
