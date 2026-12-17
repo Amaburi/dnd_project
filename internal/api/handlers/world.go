@@ -42,7 +42,7 @@ func (h *CampaignHandler) World(c *gin.Context) {
 			}
 			items = append(items, label)
 		}
-		actors = append(actors, gin.H{"name": a.Name, "id": a.CharacterID, "hp": a.CombatStats.HitPoints, "items": items})
+		actors = append(actors, gin.H{"name": a.Name, "id": a.CharacterID, "hp": a.CombatStats.HitPoints, "items": items, "gift": cast.CanGift(a)})
 	}
 	session, err := h.sessionRepo.GetActiveSession(ctx, key)
 	if err != nil {
@@ -84,10 +84,16 @@ func (h *CampaignHandler) World(c *gin.Context) {
 				names = append(names, a.Name)
 			}
 			monster := false
+			companion := false
+			initiative := []int{}
+			for _, fighter := range fight.Combatants {
+				initiative = append(initiative, fighter.Initiative)
+			}
 			if i := fight.CombatState.Turn; i >= 0 && i < len(fight.Combatants) {
 				monster = fight.Combatants[i].SourceType == models.SourceMonster
+				companion = fight.Combatants[i].SourceType == models.SourceCompanion
 			}
-			out["fight"] = gin.H{"phase": fight.CombatState.Phase, "monster": monster, "id": fight.ID.Hex(), "name": fight.EncounterName, "round": fight.CombatState.Round, "turn": fight.CombatState.Turn, "actors": names}
+			out["fight"] = gin.H{"phase": fight.CombatState.Phase, "monster": monster, "companion": companion, "initiative": initiative, "id": fight.ID.Hex(), "name": fight.EncounterName, "round": fight.CombatState.Round, "turn": fight.CombatState.Turn, "actors": names}
 		}
 		people, err := h.npcRepo.GetNPCsByCampaign(ctx, key)
 		if err != nil {

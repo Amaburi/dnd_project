@@ -95,6 +95,7 @@ createServer(async (req, res) => {
         "/advance",
         "/initiative",
         "/monster",
+        "/companion",
         "/actions",
         "/actions/status",
       ].includes(path)
@@ -130,7 +131,7 @@ createServer(async (req, res) => {
     }
     const { input, character_id, scene, session_id, tick } = b;
     if (typeof session_id !== "string" || !session_id) fail(400);
-    if (["/monster", "/advance", "/initiative"].includes(path)) {
+    if (["/monster", "/companion", "/advance", "/initiative"].includes(path)) {
       if (!/^[a-f0-9]{24}$/.test(b.id) || typeof b.id !== "string") fail(400);
       const active = await api("/sessions/active"),
         fight = await api("/encounters/active");
@@ -143,9 +144,19 @@ createServer(async (req, res) => {
         fail(409);
       const init = fight.combat_state.phase === "not_started";
       const monster = fight.combatants?.[b.turn]?.source_type === "monster";
-      if (path !== (init ? "/initiative" : monster ? "/monster" : "/advance"))
+      const ally = fight.combatants?.[b.turn]?.source_type === "companion";
+      if (
+        path !==
+        (init
+          ? "/initiative"
+          : ally
+            ? "/companion"
+            : monster
+              ? "/monster"
+              : "/advance")
+      )
         fail(409);
-      if (path !== "/monster") {
+      if (path !== "/monster" && !ally) {
         await api(
           "/encounters/" + b.id + (init ? "/initiative" : "/next-turn"),
           {},
@@ -154,10 +165,10 @@ createServer(async (req, res) => {
       }
       if (used >= limit) fail(429);
       used++;
-      return reply(
-        200,
-        outcome(await api("/encounters/" + b.id + "/resolve-turn", {})),
-      );
+      return reply(200, {
+        ...outcome(await api("/encounters/" + b.id + "/resolve-turn", {})),
+        ...(ally ? { speaker: fight.combatants[b.turn].name } : {}),
+      });
     }
     const key = req.headers["idempotency-key"];
     if (

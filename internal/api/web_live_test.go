@@ -40,6 +40,7 @@ func TestLiveRecovery(t *testing.T) {
 	defer func() { bridge.Process.Kill(); bridge.Wait() }()
 	time.Sleep(time.Second)
 	cmd := exec.Command("python", "probe_live.py")
+	cmd.Env = append(os.Environ(), "TEST_ORIGIN="+srv.URL, "TEST_OPERATOR="+testToken)
 	out, err := cmd.CombinedOutput()
 	t.Log(string(out))
 	if err != nil {

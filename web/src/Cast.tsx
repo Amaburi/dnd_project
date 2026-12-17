@@ -90,9 +90,11 @@ export function Cast({
   world,
   talk,
   order,
+  canGift,
 }: {
   l: number;
   world?: World;
+  canGift?: boolean;
   order?: (command: string) => void;
   talk?: (line: string) => void;
 }) {
@@ -170,13 +172,79 @@ export function Cast({
                 </strong>
                 <progress max={c.max} value={c.hp} />
                 <small>
-                  {c.weapon} · {c.skill} · {c.order}
+                  {c.weapon} · {c.armor} · {c.offhand} · {c.charm} · {c.skill} ·{" "}
+                  {c.order}
                 </small>
                 <small>
                   {Object.entries(c.pack)
                     .map(([item, count]) => item + " × " + count)
                     .join(" · ")}
                 </small>
+                {!dead && canGift && (
+                  <button
+                    disabled={!order}
+                    onClick={() => order?.("/hadiah " + who)}
+                  >
+                    {t("Hadiahkan ramuan saya", "Gift my healing potion")}
+                  </button>
+                )}
+                {!dead &&
+                  life?.party
+                    ?.filter((n) => n !== who)
+                    .map((peer) => (
+                      <details key={peer}>
+                        <summary>
+                          {t("Tukar / beri ke ", "Trade / gift to ")}
+                          {peer}
+                        </summary>
+                        {[
+                          "senjata",
+                          "zirah",
+                          "pendamping",
+                          "aksesori",
+                          "Perban",
+                          "Ramuan",
+                          "Emas",
+                        ].map((item, i) => (
+                          <button
+                            key={item}
+                            disabled={!order || (i >= 4 && !c.pack[item])}
+                            onClick={() =>
+                              order?.(
+                                (i < 4 ? "/tukar " : "/beri ") +
+                                  who +
+                                  " " +
+                                  peer +
+                                  " " +
+                                  item,
+                              )
+                            }
+                          >
+                            {
+                              (l
+                                ? [
+                                    "Swap weapons",
+                                    "Swap armor",
+                                    "Swap off-hand",
+                                    "Swap accessory",
+                                    "Give bandage",
+                                    "Give potion",
+                                    "Give 1 gold",
+                                  ]
+                                : [
+                                    "Tukar senjata",
+                                    "Tukar zirah",
+                                    "Tukar tangan kiri",
+                                    "Tukar aksesori",
+                                    "Beri perban",
+                                    "Beri ramuan",
+                                    "Beri 1 emas",
+                                  ])[i]
+                            }
+                          </button>
+                        ))}
+                      </details>
+                    ))}
                 {dead ? (
                   c.soul === "fallen" ? (
                     <button

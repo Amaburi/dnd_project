@@ -15,6 +15,9 @@ export type World = {
           max: number;
           ac: number;
           weapon: string;
+          armor?: string;
+          offhand?: string;
+          charm?: string;
           skill: string;
           order: string;
           pack: Record<string, number>;
@@ -73,6 +76,7 @@ export type World = {
     name: string;
     hp?: { current: number; maximum: number };
     items: string[];
+    gift?: boolean;
   }[];
   available?: string[];
   npcs: {
@@ -87,6 +91,8 @@ export type World = {
   fight?: {
     phase: string;
     monster: boolean;
+    companion?: boolean;
+    initiative?: number[];
     id: string;
     name: string;
     round: number;

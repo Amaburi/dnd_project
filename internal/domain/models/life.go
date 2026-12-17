@@ -24,12 +24,24 @@ type Remark struct {
 	Text string `json:"text" bson:"text"`
 }
 type Companion struct {
-	HP     int            `json:"hp" bson:"hp"`
-	Max    int            `json:"max" bson:"max"`
-	AC     int            `json:"ac" bson:"ac"`
-	Weapon string         `json:"weapon" bson:"weapon"`
-	Skill  string         `json:"skill" bson:"skill"`
-	Order  string         `json:"order" bson:"order"`
-	Pack   map[string]int `json:"pack" bson:"pack"`
-	Soul   string         `json:"soul" bson:"soul"`
+	Offhand string         `json:"offhand" bson:"offhand"`
+	Charm   string         `json:"charm" bson:"charm"`
+	Armor   string         `json:"armor" bson:"armor"`
+	HP      int            `json:"hp" bson:"hp"`
+	Max     int            `json:"max" bson:"max"`
+	AC      int            `json:"ac" bson:"ac"`
+	Weapon  string         `json:"weapon" bson:"weapon"`
+	Skill   string         `json:"skill" bson:"skill"`
+	Order   string         `json:"order" bson:"order"`
+	Pack    map[string]int `json:"pack" bson:"pack"`
+	Soul    string         `json:"soul" bson:"soul"`
+}
+
+func (e *CombatEncounter) HasCompanions() bool {
+	for _, c := range e.Combatants {
+		if c.SourceType == SourceCompanion {
+			return true
+		}
+	}
+	return false
 }

@@ -39,6 +39,7 @@ func (l *Life) equip(name string) {
 		bandages = 4
 	}
 	l.Squad[name] = &models.Companion{HP: k.hp, Max: k.hp, AC: k.ac, Weapon: k.weapon, Skill: k.skill, Order: "auto", Soul: "alive", Pack: map[string]int{"Perban": bandages, "Ramuan": 1}}
+	migrate(l.Squad[name])
 }
 func (l *Life) remember(name, line string) {
 	notes := l.Milestones[name]
@@ -88,7 +89,7 @@ func (l *Life) Reflect(tick int64, n *models.NPC, out models.InteractionOutcome,
 
 func IsOrder(input string) bool {
 	verb, _, _ := strings.Cut(strings.TrimSpace(input), " ")
-	return slices.Contains([]string{"/ajak", "/pisah", "/ritual", "/perintah", "/rawat"}, verb)
+	return slices.Contains([]string{"/hadiah", "/tukar", "/beri", "/ajak", "/pisah", "/ritual", "/perintah", "/rawat"}, verb)
 }
 func (l *Life) special(verb, arg string) (string, string) {
 	name, order, _ := strings.Cut(arg, " ")

@@ -264,5 +264,12 @@ func (r *EncounterRepository) GetEncounterByEncounterID(ctx context.Context, cam
 // SaveEncounterState is SaveEncounter under the name the encounter service
 // uses, so that service depends on what it does rather than on this type.
 func (r *EncounterRepository) SaveEncounterState(ctx context.Context, campaignID string, e *models.CombatEncounter) error {
+	if e.HasCompanions() && mongo.SessionFromContext(ctx) == nil {
+		return r.saveParty(ctx, campaignID, e)
+	}
 	return r.SaveEncounter(ctx, campaignID, e)
+}
+
+func (r *EncounterRepository) CompanionRoster(ctx context.Context, id string) ([]*models.NPC, error) {
+	return NewNPCRepository(r.client).GetNPCsByCampaign(ctx, id)
 }

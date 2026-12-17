@@ -235,7 +235,7 @@ func (s *Service) ResolveTurn(ctx context.Context, campaignID, encounterID strin
 	}
 
 	// A player's turn belongs to the player.
-	if current.Side() == models.SideParty {
+	if current.Side() == models.SideParty && current.SourceType != models.SourceCompanion {
 		result.AwaitingPlayer = true
 		result.Elapsed = time.Since(started)
 		return result, nil
@@ -270,6 +270,9 @@ func (s *Service) ResolveTurn(ctx context.Context, campaignID, encounterID strin
 		}
 	}
 
+	if current.SourceType == models.SourceCompanion {
+		return s.companion(ctx, campaignID, tracker, current, result, started)
+	}
 	monster, err := s.monsters.GetMonsterByMonsterID(ctx, campaignID, current.SourceID)
 	if err != nil {
 		return nil, err
@@ -614,7 +617,7 @@ func (s *Service) finish(
 	}
 	result.EffectsEnded = append(result.EffectsEnded, encounter.SweepEffects()...)
 
-	if result.Attack != nil || result.Skipped || result.DeathSave != nil || result.Fled ||
+	if result.Action == "rawat" || result.Action == "jaga" || result.Attack != nil || result.Skipped || result.DeathSave != nil || result.Fled ||
 		result.Fleeing || result.Escape != nil {
 		if err := s.logTurn(ctx, encounter, result); err != nil {
 			return err

@@ -41,6 +41,8 @@ func (s *Service) saveModifiers(ctx context.Context, campaignID string) *saveLoo
 // modifier is a rules.SaveModifierFunc.
 func (l *saveLookup) modifier(c *models.Combatant, ability models.Ability) (int, bool) {
 	switch c.SourceType {
+	case models.SourceCompanion:
+		return c.InitiativeModifier, true
 	case models.SourceMonster:
 		if m := l.monster(c.SourceID); m != nil {
 			return m.SavingThrowModifier(ability), true
@@ -214,6 +216,9 @@ func (s *Service) AdvanceTurn(ctx context.Context, campaignID, encounterID strin
 	}
 	tracker := combat.NewTracker(encounter)
 	if tracker.Phase() != models.PhaseActive {
+		return nil, ErrCannotAdvance
+	}
+	if active, ok := tracker.Current(); ok && active.SourceType == models.SourceCompanion {
 		return nil, ErrCannotAdvance
 	}
 	if err := s.refresh(ctx, campaignID, encounter); err != nil {

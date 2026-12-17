@@ -157,6 +157,7 @@ type EventMetadata struct {
 
 // CombatEncounter represents a combat encounter
 type CombatEncounter struct {
+	CompanionTarget   *Combatant          `json:"-" bson:"-"`
 	Version           int64               `bson:"version" json:"version"`
 	ID                primitive.ObjectID  `json:"id" bson:"_id,omitempty"`
 	EncounterID       string              `json:"encounter_id" bson:"encounter_id"`
@@ -207,12 +208,14 @@ const (
 type CombatantSource string
 
 const (
+	SourceCompanion CombatantSource = "companion"
 	SourceCharacter CombatantSource = "character"
 	SourceMonster   CombatantSource = "monster"
 )
 
 // Combatant represents a participant in combat
 type Combatant struct {
+	Kit         *Companion      `json:"-" bson:"kit,omitempty"`
 	CombatantID string          `json:"combatant_id" bson:"combatant_id"`
 	SourceType  CombatantSource `json:"source_type" bson:"source_type"`
 	SourceID    string          `json:"source_id" bson:"source_id"` // character_id or monster_id
@@ -390,6 +393,9 @@ func (c *Combatant) TakeDamage(amount int, dt DamageType, critical bool) int {
 	case c.HitPoints.IsMassiveDamage(overflow):
 		c.Status = CombatantDead
 	case !c.MakesDeathSaves && c.HitPoints.Current == 0:
+		if c.Kit != nil && c.SourceType == SourceCompanion && dt == DamageNecrotic && dealt >= c.HitPoints.Maximum {
+			c.Kit.Soul = "destroyed"
+		}
 		// Monsters do not linger at zero hit points.
 		c.Status = CombatantDead
 	case alreadyDown:
