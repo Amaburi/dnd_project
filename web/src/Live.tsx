@@ -1,3 +1,4 @@
+import { Cast, Speaker } from "./Cast";
 import { WorldLedger } from "./WorldLedger";
 import { useEffect, useRef, useState } from "react";
 import { Die } from "./Die";
@@ -173,13 +174,17 @@ export function Live({
   }
   if (!local)
     return (
-      <p>
-        {t(
-          "Jalankan npm run live sesuai README lalu buka",
-          "Run npm run live as described in README, then open",
-        )}{" "}
-        http://127.0.0.1:4173
-      </p>
+      <>
+        {" "}
+        <Cast l={l} />
+        <p>
+          {t(
+            "Jalankan npm run live sesuai README lalu buka",
+            "Run npm run live as described in README, then open",
+          )}{" "}
+          http://127.0.0.1:4173
+        </p>
+      </>
     );
   const fight = world?.fight;
   const turnPath =
@@ -232,6 +237,20 @@ export function Live({
         </article>
       )}
       {world?.world && <WorldLedger data={world} l={l} />}
+      {world && (
+        <Cast
+          l={l}
+          world={world}
+          talk={
+            busy || job
+              ? undefined
+              : (line) => {
+                  D(draft.trim() ? draft + " " + line : line);
+                  document.getElementById("live-action")?.focus();
+                }
+          }
+        />
+      )}
       {world?.history && <article>{world.history}</article>}
       {world && world.npcs.length > 0 && (
         <details>
@@ -292,7 +311,11 @@ export function Live({
         <article className="answer">
           {line && (
             <>
-              {!answer.speaker && <div className="portrait p3" />}
+              {answer.speaker ? (
+                <Speaker name={answer.speaker} world={world} />
+              ) : (
+                <div className="portrait p3" />
+              )}
               <b>{answer.speaker || "Sera"}</b>
               <p>{line}</p>
             </>
@@ -376,6 +399,7 @@ export function Live({
           <textarea
             disabled={busy || !!job}
             maxLength={4096}
+            id="live-action"
             placeholder={t("Tindakan bebas", "Free action")}
             value={draft}
             onChange={(e) => D(e.target.value)}

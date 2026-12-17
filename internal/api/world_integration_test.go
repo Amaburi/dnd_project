@@ -73,3 +73,26 @@ func TestWorldSurvivesSessionChangeAndSettlesOnce(t *testing.T) {
 		t.Fatal("lost origin")
 	}
 }
+
+func TestCastImport(t *testing.T) {
+	h := newHarness(t)
+	root := "/api/v1/campaigns/" + h.campaign(t)
+	h.do(t, "POST", root+"/npcs", map[string]string{"name": "Lyra", "role": "Penjaga peta", "personality": "Original"})
+	for _, expected := range []float64{99, 0} {
+		r, d := h.do(t, "POST", root+"/npcs/presets", nil)
+		if r.Code != 200 || d["added"] != expected {
+			t.Fatal(r.Body)
+		}
+	}
+	_, created := h.do(t, "POST", root+"/sessions", map[string]string{"title": "Roster"})
+	h.do(t, "POST", root+"/sessions/"+created["id"].(string)+"/start", nil)
+	r, d := h.do(t, "GET", root+"/world", nil)
+	list, ok := d["available"].([]any)
+	if !ok || len(list) != 100 || strings.Contains(r.Body.String(), "Menghapus satu pulau") {
+		t.Fatal(r.Body)
+	}
+	r, _ = h.do(t, "GET", root+"/npcs", nil)
+	if !strings.Contains(r.Body.String(), "Original") {
+		t.Fatal("overwritten")
+	}
+}

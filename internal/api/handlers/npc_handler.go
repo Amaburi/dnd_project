@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"github.com/dnd-campaign/manager/internal/cast"
 	"net/http"
+	"strings"
 
 	"github.com/dnd-campaign/manager/internal/domain/models"
 	"github.com/dnd-campaign/manager/internal/infrastructure/ai"
@@ -212,4 +214,37 @@ func (h *NPCHandler) DeleteNPC(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+// InstallCast adds missing residents without changing existing NPCs or council seats.
+func (h *NPCHandler) InstallCast(c *gin.Context) {
+	id, ok := h.resolveCampaignID(c)
+	if !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	existing, err := h.npcs.GetNPCsByCampaign(ctx, id)
+	if err != nil {
+		respondRepoError(c, err)
+		return
+	}
+	names := map[string]bool{}
+	seats := map[models.Policy]bool{}
+	for _, n := range existing {
+		names[strings.ToLower(n.Name)] = true
+		seats[n.Seat()] = true
+	}
+	var missing []*models.NPC
+	for _, n := range cast.Residents(id) {
+		if names[strings.ToLower(n.Name)] || n.Mandate.Valid() && seats[n.Mandate] {
+			continue
+		}
+		missing = append(missing, n)
+	}
+	count, err := h.npcs.InstallResidents(ctx, missing)
+	if err != nil {
+		respondRepoError(c, err)
+		return
+	}
+	c.JSON(200, gin.H{"added": count})
 }

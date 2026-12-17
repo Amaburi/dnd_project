@@ -27,7 +27,15 @@ async function create(path, body) {
     );
   return r.json();
 }
-if (process.argv.includes("--council")) {
+async function installCast(id) {
+  const { added } = await create("/" + id + "/npcs/presets", {});
+  console.log("Residents added: " + added);
+}
+if (process.argv.includes("--cast")) {
+  const id = process.env.ASH_CAMPAIGN;
+  if (!/^[a-f0-9]{24}$/.test(id || "")) throw Error("Set ASH_CAMPAIGN");
+  await installCast(id);
+} else if (process.argv.includes("--council")) {
   const id = process.env.ASH_CAMPAIGN;
   if (!/^[a-f0-9]{24}$/.test(id || "")) throw Error("Set ASH_CAMPAIGN");
   const roster = await create("/" + id + "/npcs");
@@ -65,15 +73,6 @@ if (process.argv.includes("--council")) {
     },
     skills: { stealth: "expertise", investigation: "proficient" },
   });
-  await create("/" + id + "/npcs", {
-    name: "Lyra",
-    role: "Penjaga peta",
-    mandate: "relief",
-    personality: "Teliti, curiga terhadap orang asing.",
-    knowledge: [
-      "Kunci tua membuka pintu menara ketika lonceng berdentang tiga kali.",
-    ],
-  });
   await create("/" + id + "/locations", {
     location_id: "ashwoven-shore",
     name: "Pantai Menara Pasang",
@@ -102,6 +101,6 @@ if (process.argv.includes("--council")) {
     description: "Peta tua terbentang di bawah lentera.",
     exits: [{ direction: "selatan", to_location_id: "ashwoven-shore" }],
   });
-  await installCouncil(id, create, await create("/" + id + "/npcs"));
+  await installCast(id);
   console.log("Campaign ready");
 }

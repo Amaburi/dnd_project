@@ -1,12 +1,13 @@
 {
   "name": "ashwoven",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "",
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.mjs",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "campaign": "node start-campaign.mjs",
+    "cast": "node start-campaign.mjs --cast",
     "council": "node start-campaign.mjs --council",
     "live": "node bridge.mjs"
   },
