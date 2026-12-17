@@ -1,3 +1,4 @@
+import { validMirror, type snapshot } from "./mirror.ts";
 import { validLife, type Life } from "./life.ts";
 export const names = ["Nara", "Kael", "Lyra", "Sera"];
 import { catalog } from "./catalog.ts";
@@ -107,7 +108,11 @@ export type Game = {
   camp?: Camp;
   tides?: Tides;
   ledger?: Ledger;
-  live?: { campaign: string; actor: string };
+  live?: {
+    campaign: string;
+    actor: string;
+    state?: ReturnType<typeof snapshot>;
+  };
   notes?: string[];
   sex?: "f" | "m";
   realm?: Realm;
@@ -308,6 +313,11 @@ export function decode(raw: string): Game {
     (g.ledger !== undefined && (g.scene !== "end" || !validLedger(g.ledger))) ||
     (g.live !== undefined &&
       (!g.live ||
+        (g.live.state !== undefined &&
+          (!g.live.state ||
+            g.live.state.actor !== g.live.actor ||
+            g.live.state.campaign !== g.live.campaign ||
+            !validMirror(g.live.state))) ||
         ![g.live.actor, g.live.campaign].every(
           (x) => typeof x === "string" && /^[a-f0-9]{24}$/.test(x),
         ))) ||

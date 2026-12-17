@@ -1,4 +1,6 @@
-# Ashwoven · Menara Pasang 1.1.7
+# Ashwoven · Menara Pasang 1.2.0
+
+[Panduan beta Mac, uji provider dan pemulihan save](BETA.md)
 
 Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
 

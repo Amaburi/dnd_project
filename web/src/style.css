@@ -1541,3 +1541,4 @@ section.haven > button,
   color: #ffdc9c;
   font-size: 1rem;
 }
+.betaArchive{border-block:1px solid #c5ae7659;padding:.65rem;color:#dfd4b3;overflow-wrap:anywhere;text-align:left}.betaArchive summary{cursor:pointer;color:#efdaa0}.betaArchive button{margin:.3rem;max-width:95%}

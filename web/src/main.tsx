@@ -192,7 +192,11 @@ function App() {
       <div className="sparks" />
       {playing && <Weather camp={camp} on={sound} />}
       <header>
-        <button className="logo" onClick={home}>
+        <button
+          aria-label={tr("Ashwoven · Menu utama", "Ashwoven · Main menu")}
+          className="logo"
+          onClick={home}
+        >
           <Compass />
           Ashwoven
         </button>
@@ -511,7 +515,21 @@ function App() {
                     {locals[game.ledger.active.to]}
                   </button>
                 )}
-                {game.hp > 0 && (
+                {game.live?.state && (
+                  <details className="betaArchive">
+                    <summary>
+                      {tr("Catatan sesi AI", "AI session record")} ·{" "}
+                      {game.live.state.turn} · HP {game.live.state.hp}
+                    </summary>
+                    <p>{game.live.state.scene}</p>
+                    <p>Party · {game.live.state.party.join(", ") || "—"}</p>
+                    <p>
+                      {tr("Tas", "Bag")} ·{" "}
+                      {game.live.state.items.join(", ") || "—"}
+                    </p>
+                  </details>
+                )}
+                {(game.hp > 0 || game.live) && (
                   <button className="jobLink" onClick={() => B("online")}>
                     ✧ {tr("Sesi AI", "AI session")}
                   </button>
@@ -564,6 +582,10 @@ function App() {
           />
         ) : panel === "online" ? (
           <Live
+            restore={(g) => {
+              if (persist(g)) enter(g);
+              else throw Error("Save failed");
+            }}
             hero={playing ? game : undefined}
             bind={
               playing

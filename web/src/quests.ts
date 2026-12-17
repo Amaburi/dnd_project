@@ -1,3 +1,4 @@
+import { catalog } from "./catalog.ts";
 import type { Game } from "./game.ts";
 import { homeLife } from "./life.ts";
 export const locals = ["Vey", "Elara", "Bram", "Thir"];
@@ -136,9 +137,12 @@ export function context(g: Game) {
     mastery: g.tides?.skills,
     trials: g.tides?.won,
     hero: g.name,
+    class: Object.keys(catalog.roles)[g.role],
+    variant: g.variant,
+    background: g.background,
     race: g.race,
     scene: g.scene,
-    hp: g.hp,
+    offlineHp: g.hp,
     port: ["Tower", "Aruna", "Velis", "Namar"][x.port],
     season: x.season,
     partner: ["", "Kael", "Lyra"][x.partner],
