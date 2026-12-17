@@ -79,3 +79,21 @@
 .residents .profile > button {
   margin: 8px 0;
 }
+.unique0 {
+  background-image: url(./art/council113.webp);
+}
+.unique1 {
+  background-image: url(./art/myth113.webp);
+}
+.alive article {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 6px;
+  margin: 12px 0;
+}
+.alive article .portrait {
+  grid-row: span 2;
+}
+.alive article button {
+  grid-column: 1/-1;
+}

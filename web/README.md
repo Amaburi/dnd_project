@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.1.2
+# Ashwoven · Menara Pasang 1.1.3
 
 Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
 
@@ -174,3 +174,11 @@ Jalankan build dari checkout repo lengkap. Direktori di Sesi AI membaca profil p
 Campaign lokal baru mendapat 100 NPC melalui npm run campaign. Untuk campaign lama, jalankan server yang sudah diperbarui, lalu dari web dengan DND_API_TOKEN dan ASH_CAMPAIGN yang sesuai jalankan `npm run cast`. Impor melewati nama dan kursi dewan yang sudah terisi, termasuk NPC mati. Periksa jumlah yang ditambahkan. NPC kustom yang bentrok tetap dipertahankan dan profil presetnya bisa tidak tersedia.
 
 Mulai sesi server, buka Penduduk, cari Tika dan pilih Siapkan dialog. Tinjau teks sebelum mengirim. Direktori dapat menghubungi seluruh preset hidup selama sesi aktif tanpa batas jarak. Parser memprioritaskan nama yang disebut dan menerima maksimal 12 nama. Rahasia muncul mulai tiga pertemuan dan sikap +25. Data rahasia disimpan di source server sehingga siapa pun yang membuka repo dapat membaca spoiler.
+
+## Living NPC & Companion · 1.1.3
+
+Di sesi AI lokal, pilih Penduduk → Rekan, kosongkan draf lalu pilih Ajak bergabung. Kirim perintah yang disiapkan. Perintah `/ajak Neris` dan `/pisah Neris` memakai satu giliran server tanpa panggilan model, dan tetap dihitung dalam kuota aksi bridge. Pengiriman saat pertarungan ditolak. Rombongan ini menemani cerita dan memengaruhi hubungan. Anggotanya belum menjalankan aksi tempur atau mengubah party offline.
+
+Maksimal tiga rekan. Sikap minimum 5, 15 atau 25 tergantung sifat. Persahabatan dengan anggota aktif mengurangi syarat 5, rivalitas menaikkannya 10. Perhatian yang timpang dapat memicu kecemburuan. Jika sikap rekan menjadi negatif saat diserang, dikhianati lewat janji yang dilanggar atau kehilangan sekutu akibat pemain, ia membocorkan rute, meninggalkan party secara permanen dan reputasi penjaga turun hingga 5 poin. Hasil interaksi biasa masih bergantung pada klasifikasi provider.
+
+Panel Rombongan & kabar menampilkan delapan kabar terakhir. Setiap tiga giliran, dua NPC di luar party dapat bekerja sama atau berselisih. Setiap enam giliran, satu pendatang dapat muncul hingga 12 per campaign. Reputasi menentukan profesinya. Waktu berjalan hanya saat aksi berhasil disimpan. Kampanye lama tanpa preset perlu menjalankan npm run cast. Data party disimpan bersama dunia campaign single-player.

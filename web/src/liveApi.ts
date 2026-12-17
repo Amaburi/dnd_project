@@ -1,5 +1,18 @@
 export type World = {
+  visitors?: {
+    name: string;
+    role: string;
+    race: string;
+    goal: string;
+    trait: string;
+  }[];
   world: {
+    life?: {
+      party: string[] | null;
+      log: string[] | null;
+      bonds: { a: string; b: string; score: number; mood: string }[] | null;
+      exiles: string[] | null;
+    };
     council?: {
       treasury: number;
       hunger: number;

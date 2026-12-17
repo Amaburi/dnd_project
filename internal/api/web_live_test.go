@@ -17,7 +17,7 @@ func TestLiveRecovery(t *testing.T) {
 	}
 	h := newHarness(t, `{"action":"narrative","confidence":"high"}`, "Lonceng bergetar.", `{"action":"skill_check","skill":"stealth","suggested_dc":15,"confidence":"high"}`, "Ombak surut.", `{"action":"talk","target":"Lyra","npc_outcome":"paid_generously","confidence":"high"}`, "Terima kasih, Nara.",
 		`{"action":"talk","target":"Lyra","npc_outcome":"threatened","confidence":"high"}`, "Pergi sekarang.",
-		`{"action":"talk","target":"Lyra","npc_outcome":"kept_promise","confidence":"high"}`, "Kau menepati janji.")
+		`{"action":"talk","target":"Lyra","npc_outcome":"kept_promise","confidence":"high"}`, "Kau menepati janji.", `{"action":"talk","target":"Neris","npc_outcome":"helped","confidence":"high"}`, "Terima kasih dari laut.")
 	srv := httptest.NewServer(h.server.router)
 	defer srv.Close()
 	bridge := exec.Command("node", "bridge.mjs")
@@ -45,7 +45,7 @@ func TestLiveRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.stub.CallCount() != 10 {
+	if h.stub.CallCount() != 12 {
 		t.Fatalf("calls %d", h.stub.CallCount())
 	}
 }

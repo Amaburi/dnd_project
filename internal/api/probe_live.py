@@ -12,7 +12,7 @@ with sync_playwright() as p:
  s.get_by_text('HP ',exact=False).first.wait_for()
  s.locator('section.online strong').filter(has_text='Ashwoven').wait_for()
  field=s.get_by_placeholder('Tindakan bebas')
- s.locator(".residents summary").click()
+ s.locator(".residents:not(.alive) summary").click()
  s.locator(".residents input").fill("Tika")
  click("Tika")
  for i in range(8):
@@ -20,7 +20,7 @@ with sync_playwright() as p:
   assert s.locator(".cameo .portrait").evaluate("e=>getComputedStyle(e).backgroundImage!=='none'")
  click("Siapkan dialog")
  assert "Tika" in field.input_value()
- s.locator(".residents summary").click()
+ s.locator(".residents:not(.alive) summary").click()
  field.fill('Aku mengamati laut')
  click('Kirim aksi')
  s.get_by_text('Lonceng bergetar.',exact=True).first.wait_for()
@@ -88,3 +88,25 @@ with sync_playwright() as p:
  s.locator('.port-council').get_by_text('Kabar dari Lyra',exact=False).first.wait_for()
  assert s.locator('.port-council').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
  print('PASS council, coalition and news')
+ field.fill('Aku membantu Neris')
+ click('Kirim aksi')
+ s.locator('.answer b').get_by_text('Neris').wait_for()
+ s.locator('.residents:not(.alive) summary').first.click()
+ s.locator('.residents input').fill('Neris')
+ click('Neris')
+ click('Ajak bergabung')
+ assert field.input_value()=='/ajak Neris'
+ click('Kirim aksi')
+ s.locator('.answer').get_by_text('Aku ikut.',exact=False).wait_for()
+ s.reload()
+ click('Sesi AI')
+ s.locator('.alive summary').first.click()
+ s.locator('.alive article button').first.wait_for()
+ state=snapshot()
+ assert state['life']['party']==['Neris'] and state['life']['arrivals']==1
+ assert state['life']['bonds'] and state['tick']==7
+ field.fill('/pisah Neris')
+ click('Kirim aksi')
+ s.locator('.answer').get_by_text('Kita berpisah',exact=False).wait_for()
+ assert not snapshot()['life']['party']
+ print('PASS party, reload, visitor and bonds')

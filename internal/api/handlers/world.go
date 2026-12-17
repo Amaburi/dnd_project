@@ -96,8 +96,12 @@ func (h *CampaignHandler) World(c *gin.Context) {
 		}
 		npcs := []gin.H{}
 		available := []string{}
+		visitors := []gin.H{}
 		for _, n := range people {
-			if ok, _ := n.CanConverse(); ok && cast.Match(n) {
+			if ok, _ := n.CanConverse(); ok && cast.Visitor(n) {
+				visitors = append(visitors, gin.H{"name": n.Name, "role": n.Role, "race": n.Race, "goal": n.Motivations, "trait": n.Personality})
+			}
+			if ok, _ := n.CanConverse(); ok && (cast.Match(n) || cast.Visitor(n)) {
 				available = append(available, n.Name)
 			}
 			if n.TimesMet == 0 && len(n.Memories) == 0 && !n.Seat().Valid() {
@@ -114,6 +118,7 @@ func (h *CampaignHandler) World(c *gin.Context) {
 		}
 		out["npcs"] = npcs
 		out["available"] = available
+		out["visitors"] = visitors
 	}
 	c.JSON(200, out)
 }
