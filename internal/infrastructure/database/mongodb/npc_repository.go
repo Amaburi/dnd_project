@@ -222,3 +222,19 @@ func (r *NPCRepository) InstallResidents(ctx context.Context, residents []*model
 	}
 	return result.UpsertedCount, nil
 }
+
+// TransitionCompanion participates in the caller's turn transaction.
+func (r *NPCRepository) TransitionCompanion(ctx context.Context, campaign, id string, to models.NPCStatus) error {
+	from := models.NPCAlive
+	if to == models.NPCAlive {
+		from = models.NPCDead
+	}
+	res, err := r.collection().UpdateOne(ctx, bson.M{"npc_id": id, "campaign_id": campaign, "status": from}, bson.M{"$set": bson.M{"status": to, "updated_at": time.Now().UTC()}})
+	if err != nil {
+		return err
+	}
+	if res.MatchedCount != 1 {
+		return models.ErrConflict
+	}
+	return nil
+}

@@ -401,7 +401,7 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 	life := cast.Open(req.World.Life, roster)
 	recent += life.Context()
 	companion, reply := life.Command(req.Input)
-	if (strings.HasPrefix(strings.TrimSpace(req.Input), "/ajak ") || strings.HasPrefix(strings.TrimSpace(req.Input), "/pisah ")) && (companion == "" || fight != nil) {
+	if cast.IsOrder(req.Input) && (companion == "" || fight != nil) {
 		result.NeedsClarification = true
 		result.Clarification = "Pilih rekan yang tersedia di luar pertarungan."
 		return result, nil
@@ -811,6 +811,11 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 	case models.IntentTalk:
 		// Talking to a named NPC is a conversation with someone who remembers
 		// the party. Talking to no one in particular is still just narration.
+		if companion != "" && life.Changed[companion] == models.NPCAlive {
+			narration = &ai.NarrationResponse{Text: companion + " · " + reply}
+			eventType = "dialogue"
+			break
+		}
 		npc, refusal, err := s.findNPC(ctx, req, parsed.Intent)
 		if err != nil {
 			return nil, err
@@ -833,7 +838,7 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 			spoken, err := s.narrator.GenerateNPCDialogue(ctx, &ai.NPCDialogueRequest{
 				NPC: npc, SpeakerName: actor.Name,
 				PlayerMessage: req.Input,
-				Context:       sceneWith(req.Scene, recent) + " " + npc.SocialContext() + cast.Context(npc),
+				Context:       sceneWith(req.Scene, recent) + " " + npc.SocialContext() + cast.Context(npc) + " " + life.Recall(npc.Name),
 			})
 			if err != nil {
 				return nil, err
@@ -876,6 +881,31 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		narration = fromNarrative(prose)
 	}
 
+	if fight != nil && (result.Attack != nil || parsed.Intent.Action == models.IntentCombatAction || parsed.Intent.Action == models.IntentCastSpell) && len(life.Party) > 0 {
+		if current, ok := fight.tracker.Current(); ok && current.CombatantID == fight.actor.CombatantID {
+			var foe *models.Combatant
+			var monster *models.Monster
+			for i := range fight.encounter.Combatants {
+				c := &fight.encounter.Combatants[i]
+				m := byName[strings.ToLower(c.Name)]
+				if c.SourceType != models.SourceMonster || m == nil || m.MonsterID != c.SourceID || c.IsOut() || c.HitPoints.Current <= 0 {
+					continue
+				}
+				if foe == nil || c.HitPoints.Current < foe.HitPoints.Current {
+					foe, monster = c, m
+				}
+			}
+			if foe != nil {
+				key := fmt.Sprintf("%s/%s/%d", fight.encounter.ID.Hex(), fight.encounter.EncounterID, fight.encounter.CombatState.Round)
+				if line := life.Support(key, foe, monster, s.engine.Roller()); line != "" {
+					narration.Text += "\n" + line
+					monster.HitPoints = foe.HitPoints
+					s.stageMonster(req.CampaignID, monster)
+					fight.encounter.SweepEffects()
+				}
+			}
+		}
+	}
 	result.Narration = strings.TrimSpace(narration.Text)
 	result.TokensUsed += narration.TokensUsed
 	result.Cost += narration.Cost
@@ -940,10 +970,22 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 		peer := receiver
 		s.stage(func(sc context.Context) error { return s.NPCs.SaveMemory(sc, req.CampaignID, peer) })
 	}
+	for name, status := range life.Changed {
+		writer, ok := s.NPCs.(interface {
+			TransitionCompanion(context.Context, string, string, models.NPCStatus) error
+		})
+		if !ok {
+			return nil, fmt.Errorf("missing companion persistence")
+		}
+		id, to := life.StatusID(name), status
+		s.stage(func(sc context.Context) error { return writer.TransitionCompanion(sc, req.CampaignID, id, to) })
+	}
+
 	if writer, ok := s.NPCs.(interface {
 		CreateNPC(context.Context, *models.NPC) error
 	}); ok {
 		visitor := life.Step(&next, result.NPC, fact.Outcome, req.CampaignID)
+		life.Reflect(next.Tick, result.NPC, fact.Outcome, fact.Discovery)
 		if visitor != nil {
 			s.stage(func(sc context.Context) error { return writer.CreateNPC(sc, visitor) })
 		}

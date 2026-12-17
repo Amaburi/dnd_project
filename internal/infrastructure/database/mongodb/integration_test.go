@@ -725,3 +725,35 @@ func TestTurnRollsBackAndRejectsStaleState(t *testing.T) {
 		t.Fatalf("rolled-back version unavailable: %v", err)
 	}
 }
+
+func TestCompanionStatusTransition(t *testing.T) {
+	db := testDB(t)
+	repo := NewNPCRepository(db)
+	n := &models.NPC{Name: "Neris", CampaignID: "a", Status: models.NPCAlive}
+	if err := repo.CreateNPC(ctx(), n); err != nil {
+		t.Fatal(err)
+	}
+	change := func(id string, status models.NPCStatus) error {
+		return repo.TransitionCompanion(ctx(), id, n.NPCID, status)
+	}
+	if !errors.Is(change("b", models.NPCDead), models.ErrConflict) {
+		t.Fatal("cross campaign transition")
+	}
+	if err := change("a", models.NPCDead); err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(change("a", models.NPCDead), models.ErrConflict) {
+		t.Fatal("duplicate death")
+	}
+	dead, err := repo.GetNPCByName(ctx(), "a", "Neris")
+	if err != nil || dead.Status != models.NPCDead {
+		t.Fatal(dead, err)
+	}
+	if err := change("a", models.NPCAlive); err != nil {
+		t.Fatal(err)
+	}
+	revived, err := repo.GetNPCByName(ctx(), "a", "Neris")
+	if err != nil || revived.Status != models.NPCAlive {
+		t.Fatal(revived, err)
+	}
+}

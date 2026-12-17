@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.1.3
+# Ashwoven · Menara Pasang 1.1.4
 
 Mode offline dengan fixture Indonesia dan Inggris. Tidak membutuhkan server game, akun, token atau biaya AI. Buka file HTML hasil build di Chrome atau Safari desktop. Jika browser memblokir penyimpanan file lokal, pakai server lokal dari folder yang sama melalui python3 -m http.server 4173 --bind 127.0.0.1 dan pertahankan alamat, port serta profil browser.
 
@@ -182,3 +182,19 @@ Di sesi AI lokal, pilih Penduduk → Rekan, kosongkan draf lalu pilih Ajak berga
 Maksimal tiga rekan. Sikap minimum 5, 15 atau 25 tergantung sifat. Persahabatan dengan anggota aktif mengurangi syarat 5, rivalitas menaikkannya 10. Perhatian yang timpang dapat memicu kecemburuan. Jika sikap rekan menjadi negatif saat diserang, dikhianati lewat janji yang dilanggar atau kehilangan sekutu akibat pemain, ia membocorkan rute, meninggalkan party secara permanen dan reputasi penjaga turun hingga 5 poin. Hasil interaksi biasa masih bergantung pada klasifikasi provider.
 
 Panel Rombongan & kabar menampilkan delapan kabar terakhir. Setiap tiga giliran, dua NPC di luar party dapat bekerja sama atau berselisih. Setiap enam giliran, satu pendatang dapat muncul hingga 12 per campaign. Reputasi menentukan profesinya. Waktu berjalan hanya saat aksi berhasil disimpan. Kampanye lama tanpa preset perlu menjalankan npm run cast. Data party disimpan bersama dunia campaign single-player.
+
+## Companion Intelligence & Combat · 1.1.4
+
+Buka Sesi AI → Rombongan & kabar setelah merekrut rekan. Rekan dari save 1.1.3 memperoleh perlengkapan awal saat giliran berikutnya tersimpan. Profil dan tas disimpan saat berpisah. Setiap rekan memiliki senjata tetap, AC, HP, satu keahlian, satu ramuan dan perban (empat untuk perawat, satu untuk lainnya). Perlengkapan belum bisa dipertukarkan.
+
+Kosongkan draf di luar pertarungan. Pilih taktik lalu kirim aksi. Perintah memakai satu giliran. Contoh perintah yang bisa diketik langsung
+
+- `/perintah Neris auto` mengembalikan keputusan mandiri.
+- `/perintah Neris jaga` menjaga barisan dengan tambahan 3 AC dan menarik serangan balasan.
+- `/perintah Neris habisi` memberi tambahan 3 pada serangan terhadap target dengan HP setengah atau kurang. Rekan yang menolak menghabisi lawan mempertahankan taktik lama.
+- `/rawat Neris` memakai satu ramuan untuk memulihkan hingga 10 HP.
+- `/ritual Neris` memanggil jiwa yang masih utuh. Rekan bangkit dengan 6 HP dan harus diajak lagi.
+
+Dalam encounter aktif yang disiapkan di backend, serangan, mantra atau aksi tempur pada giliran pemain memicu bantuan grup sekali per ronde. Rekan memakai inisiatif pemain. Mereka memilih target musuh dengan HP terendah, memakai perban bila terluka atau berlindung saat kritis. Monster yang masih bisa bertindak mendapat maksimal satu serangan balasan terhadap grup dengan statistik serangan dari statblock. Mekanisme ini terpisah dari giliran monster biasa dan dari duel offline.
+
+Pada 0 HP rekan gugur. Jika pukulan terakhir berupa kerusakan nekrotik sebesar HP maksimum atau lebih setelah mitigasi, jiwa hancur dan ritual tidak tersedia. Rekan dapat memulai dialog ketika terluka atau tiap empat giliran aktif. Klik Balas lalu tulis jawaban. Enam kenangan penting terakhir tiap tokoh dapat dibaca di profil dan disertakan pada dialognya.
