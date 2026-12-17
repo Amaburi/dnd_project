@@ -89,7 +89,7 @@ func (l *Life) Reflect(tick int64, n *models.NPC, out models.InteractionOutcome,
 
 func IsOrder(input string) bool {
 	verb, _, _ := strings.Cut(strings.TrimSpace(input), " ")
-	return slices.Contains([]string{"/hadiah", "/tukar", "/beri", "/ajak", "/pisah", "/ritual", "/perintah", "/rawat"}, verb)
+	return slices.Contains([]string{"/bagi", "/hadiah", "/tukar", "/beri", "/ajak", "/pisah", "/ritual", "/perintah", "/rawat"}, verb)
 }
 func (l *Life) special(verb, arg string) (string, string) {
 	name, order, _ := strings.Cut(arg, " ")

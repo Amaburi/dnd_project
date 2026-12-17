@@ -157,6 +157,8 @@ type EventMetadata struct {
 
 // CombatEncounter represents a combat encounter
 type CombatEncounter struct {
+	Dynamic           bool                `json:"dynamic,omitempty" bson:"dynamic,omitempty"`
+	Royal             bool                `json:"royal,omitempty" bson:"royal,omitempty"`
 	CompanionTarget   *Combatant          `json:"-" bson:"-"`
 	Version           int64               `bson:"version" json:"version"`
 	ID                primitive.ObjectID  `json:"id" bson:"_id,omitempty"`

@@ -63,6 +63,24 @@ if (process.argv.includes("--cast")) {
       background: "criminal",
       classes: [{ class: "rogue", subclass: "thief", level: 3 }],
     },
+    equipment: {
+      weapons: [
+        {
+          item_id: "starter-rapier",
+          name: "Rapier",
+          key: "rapier",
+          kind: "weapon",
+          quantity: 1,
+          equipped: true,
+          weapon: {
+            category: "martial",
+            damage_dice: "1d8",
+            damage_type: "piercing",
+            properties: ["finesse"],
+          },
+        },
+      ],
+    },
     ability_scores: {
       strength: 10,
       dexterity: 17,

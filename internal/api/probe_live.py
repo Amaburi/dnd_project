@@ -12,7 +12,7 @@ with sync_playwright() as p:
  s.get_by_text('HP ',exact=False).first.wait_for()
  s.locator('section.online strong').filter(has_text='Ashwoven').wait_for()
  field=s.get_by_placeholder('Tindakan bebas')
- s.locator(".residents:not(.alive) summary").click()
+ s.locator(".residents:not(.alive):not(.skirmish) summary").click()
  s.locator(".residents input").fill("Tika")
  click("Tika")
  for i in range(8):
@@ -20,7 +20,7 @@ with sync_playwright() as p:
   assert s.locator(".cameo .portrait").evaluate("e=>getComputedStyle(e).backgroundImage!=='none'")
  click("Siapkan dialog")
  assert "Tika" in field.input_value()
- s.locator(".residents:not(.alive) summary").click()
+ s.locator(".residents:not(.alive):not(.skirmish) summary").click()
  field.fill('Aku mengamati laut')
  click('Kirim aksi')
  s.get_by_text('Lonceng bergetar.',exact=True).first.wait_for()
@@ -91,7 +91,7 @@ with sync_playwright() as p:
  field.fill('Aku membantu Neris')
  click('Kirim aksi')
  s.locator('.answer b').get_by_text('Neris').wait_for()
- s.locator('.residents:not(.alive) summary').first.click()
+ s.locator('.residents:not(.alive):not(.skirmish) summary').first.click()
  s.locator('.residents input').fill('Neris')
  click('Neris')
  click('Ajak bergabung')
@@ -137,3 +137,16 @@ with sync_playwright() as p:
  s.locator('.answer').get_by_text('Kita berpisah',exact=False).wait_for()
  assert not snapshot()['life']['party']
  print('PASS party, reload, visitor and bonds')
+ s.locator('details.skirmish summary').click()
+ click('Pengawal Kerajaan')
+ assert field.input_value()=='/serang Pengawal Kerajaan'
+ click('Kirim aksi')
+ s.locator('.answer').get_by_text("Belum ada serangan",exact=False).wait_for()
+ created=operator("/encounters/active")
+ assert created["dynamic"] and created["royal"] and len(created["combatants"])==2
+ assert created['combat_state']['round']==1
+ s.reload()
+ click('Sesi AI')
+ s.locator(".skirmish button").first.wait_for()
+ assert operator("/encounters/active")["id"]==created["id"]
+ print("PASS dynamic guard encounter and reload")

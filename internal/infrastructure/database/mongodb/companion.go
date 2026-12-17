@@ -85,6 +85,18 @@ func (r *EncounterRepository) saveParty(ctx context.Context, id string, e *model
 			}
 			life.Squad[c.Name] = k
 		}
+		if e.Dynamic && e.VictoryConditions.Outcome != nil && *e.VictoryConditions.Outcome == "victory" && len(life.Party) > 0 {
+			life.Chest += 6
+			life.Log = append([]string{"Kemenangan · 6 emas masuk ke peti rekan."}, life.Log...)
+			life.Log = life.Log[:min(8, len(life.Log))]
+			for _, name := range life.Party {
+				if life.Milestones == nil {
+					life.Milestones = map[string][]string{}
+				}
+				notes := append([]string{"Menang bersama di " + e.EncounterName}, life.Milestones[name]...)
+				life.Milestones[name] = notes[:min(6, len(notes))]
+			}
+		}
 		result, err := r.client.Database().Collection(string(Campaigns)).UpdateOne(sc, revisionFilter(bson.M{"campaign_id": id}, "turn_version", campaign.TurnVersion), bson.M{"$set": bson.M{"world.life": life}, "$inc": bson.M{"turn_version": 1}})
 		if err != nil {
 			return err

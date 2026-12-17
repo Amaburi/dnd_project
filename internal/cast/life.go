@@ -34,7 +34,15 @@ func Open(saved *models.SocialLife, roster []*models.NPC) *Life {
 			l.active[n.Name] = n
 		}
 	}
+	l.Partners = map[string]string{}
+	l.Absent = map[string]int64{}
+	l.Dissent = map[string]int{}
 	if saved != nil {
+		maps.Copy(l.Partners, saved.Partners)
+		maps.Copy(l.Absent, saved.Absent)
+		maps.Copy(l.Dissent, saved.Dissent)
+		l.Chest = saved.Chest
+		l.Requested = saved.Requested
 		l.LastRound = saved.LastRound
 		for name, c := range saved.Squad {
 			if c != nil {
@@ -112,6 +120,9 @@ func (l *Life) Context() string {
 
 // Commands originate in the directory. Ordinary conversation cannot add a party member.
 func (l *Life) Command(input string) (string, string) {
+	if strings.TrimSpace(input) == "/bagi" {
+		return l.divide()
+	}
 	verb, name, ok := strings.Cut(strings.TrimSpace(input), " ")
 	if ok && (verb == "/tukar" || verb == "/beri") {
 		return l.exchange(verb, name)
@@ -124,7 +135,7 @@ func (l *Life) Command(input string) (string, string) {
 	}
 	n := l.active[name]
 	p := byName[name]
-	if n == nil || p.Group != "Rekan" || (l.Squad[name] != nil && l.Squad[name].Soul != "alive") {
+	if l.Away(name) || n == nil || p.Group != "Rekan" || (l.Squad[name] != nil && l.Squad[name].Soul != "alive") {
 		return "", ""
 	}
 	answer := l.decide(n, p, verb)

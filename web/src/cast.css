@@ -121,3 +121,10 @@
   font-size: 0.86em;
   padding: 8px;
 }
+.skirmish button {
+  margin: 4px;
+  padding: 8px;
+  font-size: 0.9em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
