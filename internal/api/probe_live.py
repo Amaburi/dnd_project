@@ -20,7 +20,13 @@ with sync_playwright() as p:
  click("Tutup")
  click("Jelajah · Kedai")
  s.locator("dialog").get_by_role("button",name="Kedai",exact=True).click()
+ assert "12 jam" in s.get_by_role("button",name="Berangkat").inner_text()
  click("Berangkat")
+ assert "20:00" in s.locator(".almanac summary").inner_text()
+ s.locator(".almanac summary").click()
+ click("Tunggu 8 jam")
+ assert "04:00 · 02/03/1248" in s.locator(".almanac summary").inner_text()
+ s.locator(".almanac summary").click()
  click("Kenapa kau")
  assert "dua orang" in s.locator(".negotiation").inner_text()
  click("Berapa yang")
@@ -33,6 +39,7 @@ with sync_playwright() as p:
  s.reload()
  click("Lanjutkan")
  s.locator(".canvas #live-action").wait_for()
+ assert "04:10" in s.locator(".watch").inner_text()
  s.route("**/actions",lambda route:route.fulfill(json={"fallback":True}),times=1)
  s.locator("#live-action").fill("Periksa kunci")
  click("Kirim aksi")
@@ -81,6 +88,7 @@ with sync_playwright() as p:
  for path,body,expected in [('actions/status',{**payload,'input':'changed'},409),('actions',payload,200),('actions/status',{**payload,'session_id':'other'},409)]:
   result=s.evaluate("""async ([path,body,key])=>(await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)})).status""",[path,body,keys[0]])
   assert result==expected,result
+ assert s.evaluate("async()=> (await (await fetch('/world')).json()).world.elapsed_minutes")==10
  print('PASS recovery, replay and mismatch checks')
  assert 'Pantai Menara Pasang' in s.locator('section.online').inner_text()
  field.fill('Kubayar Lyra dengan murah hati')

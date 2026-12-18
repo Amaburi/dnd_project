@@ -1,3 +1,4 @@
+import { clock, day, advance } from "./clock.ts";
 import { catalog } from "./catalog.ts";
 import type { Game } from "./game.ts";
 import { homeLife } from "./life.ts";
@@ -54,7 +55,8 @@ export function validLedger(q: Ledger) {
   );
 }
 export function offer(g: Game) {
-  const { port: from, season: when } = g.life ?? { ...homeLife(), ...g.trip },
+  const { port: from } = g.life ?? { ...homeLife(), ...g.trip },
+    when = day(g),
     q = g.ledger ?? fresh();
   const seed =
     when +
@@ -78,7 +80,7 @@ export function task(
   die = () => 1 + Math.floor(Math.random() * 20),
 ): Game {
   if ((!g.unified && g.scene !== "end") || !g.hp || g.life?.soul) return g;
-  const { port, season } = g.life ?? { ...homeLife(), ...g.trip },
+  const { port } = g.life ?? { ...homeLife(), ...g.trip },
     old = g.ledger ?? fresh(),
     q = { ...old, trust: [...old.trust] },
     c = q.active;
@@ -95,7 +97,7 @@ export function task(
     event === "take" &&
     !c &&
     q.trust[port] > -2 &&
-    !q.history.some((h) => h.when === season && h.from === port)
+    !q.history.some((h) => h.when === day(g) && h.from === port)
   )
     q.active = offer(g);
   else if (c && c.to === port && (event === "deliver" || event === "sell")) {
@@ -119,7 +121,7 @@ export function task(
     );
     delete q.active;
   } else return g;
-  return { ...g, ledger: q };
+  return advance({ ...g, ledger: q }, 10);
 }
 export const parcels = [
   ["segel lilin", "peti perak", "surat rahasia", "peta bintang"],
@@ -144,7 +146,7 @@ export function context(g: Game) {
     scene: g.scene,
     offlineHp: g.hp,
     port: ["Tower", "Aruna", "Velis", "Namar"][x.port],
-    season: x.season,
+    calendar: clock(g, 1).text,
     partner: ["", "Kael", "Lyra"][x.partner],
     familyStage: x.family,
     politics: g.realm,

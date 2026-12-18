@@ -10,6 +10,7 @@ export type World = {
     trait: string;
   }[];
   world: {
+    elapsed_minutes?: number;
     life?: {
       chest?: number;
       partners?: Record<string, string>;

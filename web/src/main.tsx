@@ -1,3 +1,4 @@
+import { clock, withLive, calendar, DAY } from "./clock.ts";
 import { Prologue } from "./Origins";
 import { Goals } from "./Hub";
 import { Trial, Grimoire, Result } from "./Trial";
@@ -208,7 +209,7 @@ function App() {
       bind={
         playing
           ? (live) => {
-              const v = { ...game, live };
+              const v = withLive(game, live);
               if (persist(v)) {
                 G(v);
                 return true;
@@ -294,6 +295,16 @@ function App() {
           </button>
         </nav>
       </header>
+      {playing && (
+        <div
+          className="watch"
+          data-season={clock(game).season}
+          data-phase={clock(game).phase}
+        >
+          <span>{["☾", "☼", "☀", "◒"][clock(game).phase]}</span>{" "}
+          {clock(game, lang).text}
+        </div>
+      )}
       {page === "menu" && (
         <section className="title">
           <div className="sigil">✧</div>
@@ -326,7 +337,7 @@ function App() {
           <button onClick={() => B("online")}>
             {tr("Kelola campaign", "Manage campaign")}
           </button>
-          <small>Ashwoven · 1.3.0</small>
+          <small>Ashwoven · 1.3.1</small>
         </section>
       )}
       {page === "create" && (
@@ -708,8 +719,8 @@ function App() {
                 {game.ledger.history.map((h, i) => (
                   <article key={"q" + i}>
                     <small>
-                      {tr("Musim", "Season")} {h.when} · {locals[h.from]} →{" "}
-                      {locals[h.to]}
+                      {calendar((h.when - 1) * DAY, lang).date} ·{" "}
+                      {locals[h.from]} → {locals[h.to]}
                     </small>
                     <p>
                       {parcels[lang][h.kind]} ·{" "}

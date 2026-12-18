@@ -1,3 +1,5 @@
+import { Almanac } from "./Almanac";
+import { clock, crossing } from "./clock.ts";
 import { Route } from "./Hub";
 import { useState, type ReactNode } from "react";
 import { homeLife, journey, type Life } from "./life";
@@ -99,7 +101,7 @@ export function Story({
   return (
     <section className="legacy">
       <small>
-        {t("Musim", "Season")} {x.season} · {p[x.port]}
+        {clock(g, l).text} · {p[x.port]}
       </small>
       {x.soul ? (
         <article>
@@ -145,6 +147,7 @@ export function Story({
           </nav>
           {view === 0 ? (
             <>
+              <Almanac g={g} l={l} change={change} />
               <div className="chart">
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none">
                   <line
@@ -179,7 +182,7 @@ export function Story({
                 <button onClick={() => run("port" + dest)}>
                   <Ship />
                   {t("Berlayar ke ", "Sail to ")}
-                  {p[dest]} · +1 {t("musim", "season")}
+                  {p[dest]} · {crossing(g, dest, l)}
                 </button>
               ) : dest === 3 ? (
                 <button
@@ -253,10 +256,7 @@ export function Story({
                     </>
                   ) : x.family < 4 ? (
                     <button onClick={() => V(0)}>
-                      {t(
-                        "Lanjutkan musim lewat peta",
-                        "Advance seasons on the map",
-                      )}
+                      {t("Atur waktu di peta", "Wait on the map")}
                     </button>
                   ) : (
                     <p>

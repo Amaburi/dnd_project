@@ -1,3 +1,4 @@
+import { crossing } from "./clock.ts";
 import { art, ids, region, roster } from "./roster";
 import { useState } from "react";
 import {
@@ -194,7 +195,7 @@ export function Grimoire({ g, l, change }: Props) {
       ) : (
         <button onClick={() => change(journey(g, "port" + zone))}>
           {l ? "Sail to " : "Berlayar ke "}
-          {ports(l)[zone]} · +1 {l ? "season" : "musim"}
+          {ports(l)[zone]} · {crossing(g, zone, l)}
         </button>
       )}
       <p>

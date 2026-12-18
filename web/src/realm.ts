@@ -1,3 +1,4 @@
+import { clock } from "./clock.ts";
 import type { Game } from "./game.ts";
 export function faceFor(index: number, sex?: "f" | "m") {
   if (index === 3 && sex === "f") return "nara";
@@ -53,7 +54,7 @@ export function news(g: Game, l: number) {
         "Tungku roti di dermaga menyala lagi. Istana memanggil dewan.",
       ];
   return w.rule
-    ? lines[(w.rule - 1) * 2 + (x.season % 2)]
+    ? lines[(w.rule - 1) * 2 + (clock(g).serial % 2)]
     : w.cargo
       ? lines[3 + w.cargo]
       : "";

@@ -1,3 +1,4 @@
+import { advance, DAY } from "../src/clock.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { step, start, parse, read } from "../src/game.ts";
@@ -105,7 +106,11 @@ for (const [id, port] of [
     );
     assert.equal(couple.life.family, 1);
     assert.equal(journey(couple, "adopt").life.family, 4);
-    const born = ["begin", "port3", "port2"].reduce(journey, couple);
+    const early = ["begin", "port3", "port2"].reduce(journey, couple);
+    assert.equal(early.life.family, 2);
+    const later = advance(early, 90 * DAY);
+    assert.equal(later.life.family, 3);
+    const born = advance(decode(JSON.stringify(later)), 180 * DAY);
     assert.equal(decode(JSON.stringify(born)).life.family, 4);
   });
 }

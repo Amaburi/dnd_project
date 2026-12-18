@@ -1,3 +1,4 @@
+import { clock, advance } from "./clock.ts";
 import type { Game } from "./game.ts";
 import { fresh } from "./quests.ts";
 export const base = () => ({ food: 1, tent: false, friend: 0, season: 0 });
@@ -38,7 +39,7 @@ export function campAction(g: Game, e: Event): Game {
     camp.food--;
     hp = Math.min(12, hp + (camp.tent ? 12 : 6));
   } else if (e === "kael" || e === "lyra") {
-    const season = g.life?.season ?? 1;
+    const season = clock(g).serial;
     if (camp.season === season || camp.friend) return g;
     camp.season = season;
     camp.friend = e === "kael" ? 1 : 2;
@@ -55,5 +56,5 @@ export function campAction(g: Game, e: Event): Game {
     ledger.coins += i < 3 ? -cost : cost;
     if (ledger.coins > 999999) return g;
   }
-  return { ...g, hp, potions, camp, ledger };
+  return advance({ ...g, hp, potions, camp, ledger }, e === "rest" ? 480 : 10);
 }

@@ -1,3 +1,4 @@
+import { advance, DAY } from "../src/clock.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -28,8 +29,10 @@ test("support consumed once, cannot stack in same season", () => {
   assert.equal(campAction(a, "sellFood"), a);
   a = play(a, "flee");
   assert.equal(campAction(a, "lyra"), a);
+  const nearby = journey(a, "port1");
+  assert.equal(campAction(nearby, "lyra"), nearby);
   assert.equal(
-    awaken(campAction(journey(a, "port1"), "lyra"), 11).tides.arena.focus,
+    awaken(campAction(advance(nearby, 92 * DAY), "lyra"), 11).tides.arena.focus,
     4,
   );
 });

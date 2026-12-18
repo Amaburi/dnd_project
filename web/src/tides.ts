@@ -1,3 +1,4 @@
+import { advance } from "./clock.ts";
 import type { Game } from "./game.ts";
 import { specialty } from "./game.ts";
 import { region, roster, tactic } from "./roster.ts";
@@ -161,10 +162,12 @@ export function play(
   const t = g.tides,
     a = t?.arena;
   if (!t || !a) return g;
+  if (m !== "flee" && !allowed(g, m)) return g;
   const finished = { ...t, arena: undefined, lastId: a.id };
+  g = advance(g, 1);
   if (m === "flee")
     return { ...g, tides: { ...finished, last: undefined, outcome: "flee" } };
-  if (!allowed(g, m)) return g;
+
   const s = stats(g),
     e = intent(a),
     roll = m === "spark" ? die() : 0;
