@@ -65,3 +65,21 @@ test("reject malformed save and protect dead characters", () => {
   const dead = journey(journey(start, "port3"), "veil");
   assert.equal(task(dead, "take"), dead);
 });
+
+import { start as newHero } from "../src/game.ts";
+test("Bram's contract survives a reload and carries into the epilogue", () => {
+  const hero = { ...newHero("Iris", 0), unified: true };
+  const tavern = journey(hero, "port2");
+  const linked = decode(JSON.stringify(task(tavern, "take")));
+  const c = linked.ledger.active;
+  assert.equal(c.from, 2);
+  const delivered = task(journey(linked, "port" + c.to), "deliver", () => 20);
+  assert.equal(delivered.ledger.history[0].result, 1);
+  const end = ["door", "song", "camp", "rest"].reduce(
+    (g, a) => step(g, a, () => 20),
+    delivered,
+  );
+  assert.equal(end.scene, "end");
+  assert.equal(end.life.port, c.to);
+  assert.equal(decode(JSON.stringify(end)).ledger.history.length, 1);
+});

@@ -1,3 +1,6 @@
+import { Bargain } from "./Bargain";
+import { Face } from "./Cast";
+import { portrait } from "./Character";
 import { task, fresh, locals, bonus, offer, parcels, reward } from "./quests";
 import type { Game } from "./game";
 import { homeLife, journey } from "./life";
@@ -14,7 +17,7 @@ export function Orders({
 }) {
   const t = (id: string, en: string) => (l ? en : id),
     q = g.ledger ?? fresh(),
-    x = g.life ?? homeLife(),
+    x = g.life ?? { ...homeLife(), ...g.trip },
     i = x.port,
     c = q.active ?? offer(g),
     last = q.history.find((h) => h.from === i || h.to === i),
@@ -74,6 +77,47 @@ export function Orders({
         </p>
       ) : (
         <>
+          {q.active && i === c.from && (
+            <>
+              <div className="voice">
+                {portrait(0, 0, g)}
+                <p>
+                  <b>{g.name}</b>
+                  {t("Aku akan membawanya.", "I’ll take it.")}
+                </p>
+              </div>
+              <div className="voice">
+                <Face
+                  name={locals[i]}
+                  visitor={["Gnome", "Elf", "Dwarf", "Firbolg"][i]}
+                  mood={1}
+                />
+                <p>
+                  <b>{locals[i]}</b>
+                  {t(
+                    `Terima kasih. Cari ${dest}. Bilang padanya, “Air sudah surut.”`,
+                    `Thank you. Find ${dest}. Say “The tide has turned.”`,
+                  )}
+                </p>
+              </div>
+            </>
+          )}
+          {q.active && i === c.to && (
+            <div className="voice">
+              <Face
+                name={dest}
+                visitor={["Gnome", "Elf", "Dwarf", "Firbolg"][i]}
+                mood={3}
+              />
+              <p>
+                <b>{dest}</b>
+                {t(
+                  `Air sudah surut? Cepat, tunjukkan titipan ${locals[c.from]} sebelum ada yang melihat.`,
+                  `The tide has turned? Show me what ${locals[c.from]} sent before someone sees us.`,
+                )}
+              </p>
+            </div>
+          )}
           <p>
             {locals[c.from]} → {dest} · {label}
           </p>
@@ -93,9 +137,18 @@ export function Orders({
             }
           </small>
           {!q.active ? (
-            <button onClick={() => run("take")}>
-              {t("Terima tugas", "Accept job")}
-            </button>
+            q.history.some((h) => h.when === x.season && h.from === i) ? (
+              <p>{t("Kembalilah musim depan.", "Come back next season.")}</p>
+            ) : (
+              <Bargain
+                key={[c.from, c.to, c.when, c.kind].join()}
+                g={g}
+                c={c}
+                l={l}
+                pay={reward(q, c)}
+                take={() => run("take")}
+              />
+            )
           ) : i !== c.to ? (
             <button onClick={() => change(journey(g, "port" + c.to))}>
               {t("Temui", "Meet")} {dest} · +1 {t("musim", "season")}

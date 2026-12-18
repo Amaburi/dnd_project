@@ -15,7 +15,7 @@ with sync_playwright() as p:
    print(w,k,s.evaluate('document.body.scrollHeight'))
    if w>320:s.screenshot(path=str(Path.cwd()/'dist'/(str(w)+k+'.jpg')),full_page=True)
   snap('menu')
-  click('Petualangan baru');s.get_by_label('Kelas').select_option('Bard');click('Mulai perjalanan');snap('play')
+  click('Petualangan baru');s.get_by_label('Kelas').select_option('Bard');click('Mulai perjalanan');click('Lewati prolog');snap('play')
   click('Amati pantai');assert s.locator('.portrait').count()==0
   s.fill('.composer input','berikan itu');click('Kirim');assert 'Pilih' in s.inner_text('[role=status]')
   s.fill('.composer input','tanya Lyra');click('Kirim')

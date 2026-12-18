@@ -1,3 +1,4 @@
+import { Prologue } from "./Origins";
 import { Goals } from "./Hub";
 import { Trial, Grimoire, Result } from "./Trial";
 import { context, locals, parcels } from "./quests";
@@ -71,6 +72,7 @@ const icons = {
   rest: Moon,
 };
 function App() {
+  const [rules, Rules] = useState(false);
   const [preview, setPreview] = useState(0);
   const [lang, L] = useState<0 | 1>(0),
     [page, P] = useState("menu"),
@@ -153,6 +155,7 @@ function App() {
     if (sound) tone(g.scene === "miss" ? 146 : 392);
   }
   function home() {
+    Rules(false);
     P("menu");
     B("");
     D("");
@@ -180,6 +183,60 @@ function App() {
     realm: tr("Takhta & sumpah", "Throne & oath"),
     life: tr("Jejak hidup", "Life story"),
   };
+  const liveView = (embedded: boolean) => (
+    <Live
+      embedded={embedded}
+      explore={() => B("explore")}
+      fallback={(input) => {
+        Rules(true);
+        const action = parse(game, input);
+        if (action) act(action);
+        else D(input);
+        if (input)
+          M(
+            tr(
+              "AI tidak tersedia. Aturan lokal aktif.",
+              "AI unavailable. Local rules active.",
+            ),
+          );
+      }}
+      restore={(g) => {
+        if (persist(g)) enter(g);
+        else throw Error("Save failed");
+      }}
+      hero={playing ? game : undefined}
+      bind={
+        playing
+          ? (live) => {
+              const v = { ...game, live };
+              if (persist(v)) {
+                G(v);
+                return true;
+              }
+              return false;
+            }
+          : undefined
+      }
+      l={lang}
+      summary={playing ? context(game) : undefined}
+      pin={
+        playing
+          ? (line) => {
+              const v = {
+                ...game,
+                notes: [line.slice(0, 1600), ...(game.notes ?? [])].slice(0, 8),
+              };
+              if (persist(v)) G(v);
+            }
+          : undefined
+      }
+    />
+  );
+  const connected =
+    game.unified &&
+    location.origin === "http://127.0.0.1:4173" &&
+    game.hp > 0 &&
+    !game.life?.soul;
   return (
     <main
       className={page + (camp ? " camp" : playing && battle ? " fight" : "")}
@@ -267,9 +324,9 @@ function App() {
             </button>
           )}
           <button onClick={() => B("online")}>
-            {tr("Sesi AI", "AI session")}
+            {tr("Kelola campaign", "Manage campaign")}
           </button>
-          <small>Ashwoven · 1.1.1</small>
+          <small>Ashwoven · 1.3.0</small>
         </section>
       )}
       {page === "create" && (
@@ -288,8 +345,10 @@ function App() {
             onSubmit={(e) => {
               e.preventDefault();
               if (incomplete) return;
-              enter({
+              P("intro");
+              G({
                 ...game,
+                unified: true,
                 faces: game.mode === "custom" ? game.faces : undefined,
                 name: game.name.trim() || "Nara",
               });
@@ -340,6 +399,9 @@ function App() {
           </form>
         </section>
       )}
+      {page === "intro" && (
+        <Prologue g={game} l={lang} begin={() => enter(game)} />
+      )}
       {playing && game.tides?.arena ? (
         <Trial g={game} l={lang} change={enter} />
       ) : (
@@ -357,7 +419,15 @@ function App() {
                       onClick={() => B(id)}
                     >
                       <Icon />
-                      {i === 0 ? game.hp + "/12" : <em>{labels[id]}</em>}
+                      {i === 0 ? (
+                        connected && !rules ? (
+                          (game.live?.state?.hp ?? "HP")
+                        ) : (
+                          game.hp + "/12"
+                        )
+                      ) : (
+                        <em>{labels[id]}</em>
+                      )}
                     </button>
                   );
                 })}
@@ -371,178 +441,193 @@ function App() {
                     : tr("Menara Pasang", "Tide Tower")}
               </span>
             </aside>
-            <section className={"stage" + (speaker < 0 ? " idle" : "")}>
-              {speaker >= 0 && (
-                <div key={scene} className="hero">
-                  {speakerPortrait(speaker, scene, game)}
-                </div>
-              )}
-              <div className="story">
-                {battle && (
-                  <div className="foe">
-                    {tr("Penjaga Pasang", "Tidekeeper")}{" "}
-                    <meter min="0" max="8" value={game.foe} /> {game.foe}/8
+            {connected && !rules ? (
+              <div className="canvas glass">{liveView(true)}</div>
+            ) : (
+              <section className={"stage" + (speaker < 0 ? " idle" : "")}>
+                {speaker >= 0 && (
+                  <div key={scene} className="hero">
+                    {speakerPortrait(speaker, scene, game)}
                   </div>
                 )}
-                <div className="name">
-                  <span>✧</span>
-                  {speaker < 0 ? tr("Sekitar", "Surroundings") : actor(speaker)}
-                  <em>
-                    {speaker === 3
-                      ? "Dungeon Master"
-                      : speaker === 0
-                        ? classes[game.role]
-                        : classes[speaker]}
-                  </em>
-                </div>
-                <p aria-live="polite">
-                  {game.life
-                    ? lifeText(game.life, lang) + " " + news(game, lang)
-                    : scenes[scene][lang + 1]}
-                </p>
-                {last.roll && (
-                  <div className="roll" key={game.history.length + scene}>
-                    <Die value={last.roll} /> d20 ({last.roll}) + {last.bonus} ={" "}
-                    {last.roll + last.bonus!} · DC {last.dc}{" "}
-                    <strong>
-                      {last.roll + last.bonus! >= last.dc!
-                        ? tr("Berhasil", "Success")
-                        : tr("Gagal", "Failure")}
-                    </strong>
+                <div className="story">
+                  {battle && (
+                    <div className="foe">
+                      {tr("Penjaga Pasang", "Tidekeeper")}{" "}
+                      <meter min="0" max="8" value={game.foe} /> {game.foe}/8
+                    </div>
+                  )}
+                  <div className="name">
+                    <span>✧</span>
+                    {speaker < 0
+                      ? tr("Sekitar", "Surroundings")
+                      : actor(speaker)}
+                    <em>
+                      {speaker === 3
+                        ? "Dungeon Master"
+                        : speaker === 0
+                          ? classes[game.role]
+                          : classes[speaker]}
+                    </em>
                   </div>
-                )}
-                {battle && (
-                  <div className="turn">
-                    {tr("Giliranmu", "Your turn")} · {tr("Urai", "Unweave")} −4
-                    HP · {tr("Lagu menenangkan", "Song pacifies")} ·{" "}
-                    {tr("Balasan", "Counter")} −{game.outfit === 1 ? 2 : 3} HP
-                  </div>
-                )}
-                {scene === "end" && !game.life?.soul && (
-                  <Result g={game} l={lang} />
-                )}
-                {game.hp > 0 && (
-                  <button className="jobLink" onClick={() => B("tome")}>
-                    ✦ {tr("Kitab Pasang", "Tide Grimoire")}
-                  </button>
-                )}
-                {scene === "end" && game.hp > 0 && (
-                  <button className="jobLink" onClick={() => B("haven")}>
-                    {labels.haven}
-                  </button>
-                )}
-                <div className="choices">
+                  <p aria-live="polite">
+                    {game.life
+                      ? lifeText(game.life, lang) + " " + news(game, lang)
+                      : scenes[scene][lang + 1]}
+                  </p>
+                  {last.roll && (
+                    <div className="roll" key={game.history.length + scene}>
+                      <Die value={last.roll} /> d20 ({last.roll}) + {last.bonus}{" "}
+                      = {last.roll + last.bonus!} · DC {last.dc}{" "}
+                      <strong>
+                        {last.roll + last.bonus! >= last.dc!
+                          ? tr("Berhasil", "Success")
+                          : tr("Gagal", "Failure")}
+                      </strong>
+                    </div>
+                  )}
+                  {battle && (
+                    <div className="turn">
+                      {tr("Giliranmu", "Your turn")} · {tr("Urai", "Unweave")}{" "}
+                      −4 HP · {tr("Lagu menenangkan", "Song pacifies")} ·{" "}
+                      {tr("Balasan", "Counter")} −{game.outfit === 1 ? 2 : 3} HP
+                    </div>
+                  )}
                   {scene === "end" && !game.life?.soul && (
-                    <button onClick={() => B("explore")}>
-                      {labels.explore}
+                    <Result g={game} l={lang} />
+                  )}
+                  {game.hp > 0 && (
+                    <button className="jobLink" onClick={() => B("tome")}>
+                      ✦ {tr("Kitab Pasang", "Tide Grimoire")}
                     </button>
                   )}
-                  {scene === "end" && (
-                    <>
-                      {!game.life?.soul && (
-                        <button onClick={() => B("realm")}>
-                          {labels.realm}
+                  {scene === "end" && game.hp > 0 && (
+                    <button className="jobLink" onClick={() => B("haven")}>
+                      {labels.haven}
+                    </button>
+                  )}
+                  <div className="choices">
+                    {(scene === "end" ||
+                      (game.unified && !battle && game.hp > 0)) &&
+                      !game.life?.soul && (
+                        <button onClick={() => B("explore")}>
+                          {labels.explore}
                         </button>
                       )}
-                      <button className="primary" onClick={() => B("life")}>
-                        {tr("Jejak hidup", "Life story")}
-                      </button>
-                      <button onClick={() => B("map")}>
-                        {tr("Berlayar", "Set sail")}
-                      </button>
-                    </>
-                  )}
-                  {options(game).map((a) => {
-                    const Icon = icons[a];
-                    return (
-                      <button
-                        key={a}
-                        aria-label={actions[a][lang]}
-                        onClick={() => act(a)}
-                      >
-                        <Icon />
-                        {actions[a][lang]}
-                        {battle && (
-                          <span className="chance">
-                            {odds(game, a).chance}%
-                          </span>
+                    {scene === "end" && (
+                      <>
+                        {!game.life?.soul && (
+                          <button onClick={() => B("realm")}>
+                            {labels.realm}
+                          </button>
                         )}
-                      </button>
-                    );
-                  })}
-                </div>
-                {scene !== "end" ? (
-                  <form
-                    className="composer"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const a = parse(game, draft);
-                      if (a) act(a);
-                      else
-                        M(
-                          tr(
-                            "Pilih satu aksi di atas atau ketik kata kuncinya.",
-                            "Choose a single action above or type its keyword.",
-                          ),
-                        );
-                    }}
-                  >
-                    <input
-                      aria-label={tr("Tindakan", "Action")}
-                      maxLength={180}
-                      placeholder={tr(
-                        "Tulis tindakanmu…",
-                        "Write your action…",
-                      )}
-                      value={draft}
-                      onChange={(e) => {
-                        D(e.target.value);
-                        M("");
-                      }}
-                    />
-                    <button aria-label={tr("Kirim", "Send")}>
-                      <Feather />
-                    </button>
-                  </form>
-                ) : (
-                  <button className="primary" onClick={home}>
-                    {tr("Tamat · Kembali ke menu", "The end · Main menu")}
-                  </button>
-                )}
-                {game.ledger?.active && (
-                  <button className="jobLink" onClick={() => B("explore")}>
-                    {parcels[lang][game.ledger.active.kind]} →{" "}
-                    {locals[game.ledger.active.to]}
-                  </button>
-                )}
-                {game.live?.state && (
-                  <details className="betaArchive">
-                    <summary>
-                      {tr("Catatan sesi AI", "AI session record")} ·{" "}
-                      {game.live.state.turn} · HP {game.live.state.hp}
-                    </summary>
-                    <p>{game.live.state.scene}</p>
-                    <p>Party · {game.live.state.party.join(", ") || "—"}</p>
-                    <p>
-                      {tr("Tas", "Bag")} ·{" "}
-                      {game.live.state.items.join(", ") || "—"}
-                    </p>
-                  </details>
-                )}
-                {(game.hp > 0 || game.live) && (
-                  <button className="jobLink" onClick={() => B("online")}>
-                    ✧ {tr("Sesi AI", "AI session")}
-                  </button>
-                )}
-                <small role="status">
-                  {msg ||
-                    tr(
-                      "Demo lokal · input kata kunci",
-                      "Local demo · keyword input",
+                        <button className="primary" onClick={() => B("life")}>
+                          {tr("Jejak hidup", "Life story")}
+                        </button>
+                        <button onClick={() => B("map")}>
+                          {tr("Berlayar", "Set sail")}
+                        </button>
+                      </>
                     )}
-                </small>
-              </div>
-            </section>
+                    {options(game).map((a) => {
+                      const Icon = icons[a];
+                      return (
+                        <button
+                          key={a}
+                          aria-label={actions[a][lang]}
+                          onClick={() => act(a)}
+                        >
+                          <Icon />
+                          {actions[a][lang]}
+                          {battle && (
+                            <span className="chance">
+                              {odds(game, a).chance}%
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {scene !== "end" ? (
+                    <form
+                      className="composer"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const a = parse(game, draft);
+                        if (a) act(a);
+                        else
+                          M(
+                            tr(
+                              "Pilih satu aksi di atas atau ketik kata kuncinya.",
+                              "Choose a single action above or type its keyword.",
+                            ),
+                          );
+                      }}
+                    >
+                      <input
+                        aria-label={tr("Tindakan", "Action")}
+                        maxLength={180}
+                        placeholder={tr(
+                          "Tulis tindakanmu…",
+                          "Write your action…",
+                        )}
+                        value={draft}
+                        onChange={(e) => {
+                          D(e.target.value);
+                          M("");
+                        }}
+                      />
+                      <button aria-label={tr("Kirim", "Send")}>
+                        <Feather />
+                      </button>
+                    </form>
+                  ) : (
+                    <button className="primary" onClick={home}>
+                      {tr("Tamat · Kembali ke menu", "The end · Main menu")}
+                    </button>
+                  )}
+                  {game.ledger?.active && (
+                    <button className="jobLink" onClick={() => B("explore")}>
+                      {parcels[lang][game.ledger.active.kind]} →{" "}
+                      {locals[game.ledger.active.to]}
+                    </button>
+                  )}
+                  {game.live?.state && (
+                    <details className="betaArchive">
+                      <summary>
+                        {tr("Catatan sesi AI", "AI session record")} ·{" "}
+                        {game.live.state.turn} · HP {game.live.state.hp}
+                      </summary>
+                      <p>{game.live.state.scene}</p>
+                      <p>Party · {game.live.state.party.join(", ") || "—"}</p>
+                      <p>
+                        {tr("Tas", "Bag")} ·{" "}
+                        {game.live.state.items.join(", ") || "—"}
+                      </p>
+                    </details>
+                  )}
+                  {(!game.unified || connected) &&
+                    (game.hp > 0 || game.live) && (
+                      <button
+                        className="jobLink"
+                        onClick={() => (connected ? Rules(false) : B("online"))}
+                      >
+                        ✧{" "}
+                        {connected
+                          ? tr("Kembali ke dunia", "Return to world")
+                          : tr("Kelola campaign", "Manage campaign")}
+                      </button>
+                    )}
+                  <small role="status">
+                    {msg ||
+                      tr(
+                        "Aturan lokal · pilih aksi atau ketik kata kunci",
+                        "Local rules · choose an action or enter keywords",
+                      )}
+                  </small>
+                </div>
+              </section>
+            )}
           </>
         )
       )}
@@ -581,41 +666,7 @@ function App() {
             }}
           />
         ) : panel === "online" ? (
-          <Live
-            restore={(g) => {
-              if (persist(g)) enter(g);
-              else throw Error("Save failed");
-            }}
-            hero={playing ? game : undefined}
-            bind={
-              playing
-                ? (live) => {
-                    const v = { ...game, live };
-                    if (persist(v)) {
-                      G(v);
-                      return true;
-                    }
-                    return false;
-                  }
-                : undefined
-            }
-            l={lang}
-            summary={playing ? context(game) : undefined}
-            pin={
-              playing
-                ? (line) => {
-                    const v = {
-                      ...game,
-                      notes: [line.slice(0, 1600), ...(game.notes ?? [])].slice(
-                        0,
-                        8,
-                      ),
-                    };
-                    if (persist(v)) G(v);
-                  }
-                : undefined
-            }
-          />
+          liveView(false)
         ) : labels[panel] ? (
           <Pack
             key={panel}
@@ -631,8 +682,7 @@ function App() {
                       ? 660
                       : 330,
                 );
-              G(v);
-              persist(v);
+              if (persist(v)) G(v);
             }}
           />
         ) : panel === "book" ? (

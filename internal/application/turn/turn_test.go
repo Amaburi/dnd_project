@@ -1992,3 +1992,13 @@ func TestActionKeyAndUsage(t *testing.T) {
 		t.Fatalf("duplicate action: %v", err)
 	}
 }
+
+func TestAshwovenFallbackBeforeResolution(t *testing.T) {
+	h := newHarness(t, "not valid JSON")
+	req := request("periksa kunci")
+	req.Ashwoven = true
+	res, err := h.service.TakeAction(context.Background(), req)
+	if err != nil || !res.Fallback || !res.NeedsClarification || len(h.events.appended) != 0 {
+		t.Fatal(res, err)
+	}
+}

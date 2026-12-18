@@ -15,6 +15,6 @@ with sync_playwright() as p:
   assert s.get_by_role('button',name='Mulai perjalanan').is_disabled()
   s.locator('.slots input').nth(i).set_input_files('src/art/nara.webp')
   s.wait_for_function('n=>document.querySelectorAll(".slots img").length===n',arg=i+1)
- click('Mulai perjalanan');click('Periksa kunci');s.reload();click('Lanjutkan · Nara')
+ click('Mulai perjalanan');click('Lewati prolog');click('Periksa kunci');s.reload();click('Lanjutkan · Nara')
  assert s.locator('.hero img').count()==1
  click('Peta');click('Velis');snap('map');click('Tutup');click('Karakter');snap('sheet');click('Tutup');click('Bunyi lonceng');click('Buka pintu');snap('fight');click('Tas');snap('bag');print('OK')

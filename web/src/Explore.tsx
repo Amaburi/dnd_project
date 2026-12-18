@@ -72,7 +72,7 @@ export function Gear({ g, l, change }: Props) {
   );
 }
 export function Explore({ g, l, change }: Props) {
-  const x = g.life ?? homeLife(),
+  const x = g.life ?? { ...homeLife(), ...g.trip },
     [i, set] = useState(x.port),
     here = i === x.port;
   const places = l
@@ -130,7 +130,7 @@ export function Explore({ g, l, change }: Props) {
             g={g}
             l={l}
             change={(next) => {
-              set(next.life?.port ?? 0);
+              set(next.life?.port ?? next.trip?.port ?? 0);
               change(next);
             }}
           />

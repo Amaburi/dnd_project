@@ -249,6 +249,7 @@ type Result struct {
 
 	// NeedsClarification is set when the sentence could not be read; nothing
 	// was resolved and nothing was logged.
+	Fallback           bool   `json:"fallback,omitempty"`
 	NeedsClarification bool   `json:"needs_clarification"`
 	Clarification      string `json:"clarification,omitempty"`
 
@@ -483,6 +484,14 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 			Options:     s.optionsWithAllies(actor, targets, npcNames, interactables, exits, allies),
 			Situation:   situationFrom(session, recent),
 		})
+		if err != nil && req.Ashwoven && fight == nil && ctx.Err() == nil {
+			// No mechanics or events have been applied. A local action is safe only
+			// with this explicit negative acknowledgement, never on a lost response.
+			result.Fallback = true
+			result.NeedsClarification = true
+			result.Clarification = "AI tidak tersedia. Gunakan pilihan cerita lokal."
+			return result, nil
+		}
 		if err != nil {
 			return nil, err
 		}

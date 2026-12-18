@@ -54,7 +54,7 @@ export function validLedger(q: Ledger) {
   );
 }
 export function offer(g: Game) {
-  const { port: from, season: when } = g.life ?? homeLife(),
+  const { port: from, season: when } = g.life ?? { ...homeLife(), ...g.trip },
     q = g.ledger ?? fresh();
   const seed =
     when +
@@ -77,8 +77,8 @@ export function task(
   event: "take" | "deliver" | "sell" | "repair" | "buy",
   die = () => 1 + Math.floor(Math.random() * 20),
 ): Game {
-  if (g.scene !== "end" || !g.hp || g.life?.soul) return g;
-  const { port, season } = g.life ?? homeLife(),
+  if ((!g.unified && g.scene !== "end") || !g.hp || g.life?.soul) return g;
+  const { port, season } = g.life ?? { ...homeLife(), ...g.trip },
     old = g.ledger ?? fresh(),
     q = { ...old, trust: [...old.trust] },
     c = q.active;
@@ -130,7 +130,7 @@ export const gear = [
   ["Lock +1", "Counter damage −1", "Song +2", "Unweave +2"],
 ];
 export function context(g: Game) {
-  const x = g.life ?? homeLife(),
+  const x = g.life ?? { ...homeLife(), ...g.trip },
     q = g.ledger ?? fresh(),
     c = q.active;
   return JSON.stringify({

@@ -1542,3 +1542,23 @@ section.haven > button,
   font-size: 1rem;
 }
 .betaArchive{border-block:1px solid #c5ae7659;padding:.65rem;color:#dfd4b3;overflow-wrap:anywhere;text-align:left}.betaArchive summary{cursor:pointer;color:#efdaa0}.betaArchive button{margin:.3rem;max-width:95%}
+.opening,.canvas{width:min(92%,740px);margin:auto auto 5vh;overflow-wrap:anywhere}
+.opening{margin:auto;text-align:center}
+.opening p,.canvas p,.negotiation p{line-height:1.55}
+.opening h2,.voice b,.traits b{color:var(--gold)}
+.opening button,.negotiation button,.canvas button{margin:4px;max-width:95%;white-space:normal}
+.traits{display:grid;gap:9px;margin:12px 0;font-size:15px}
+.traits article{padding:9px 12px;border-left:2px solid var(--gold);background:#04191688}
+.traits article div:first-of-type{color:#a9e5c0}
+.traits article div:last-child{color:#f1c29f}
+.voice{display:flex;align-items:center;gap:14px;min-width:0;text-align:left}
+.voice b{display:block}
+.voice p{flex:1;overflow-wrap:anywhere}
+.voice .portrait,.opening .portrait{width:88px;height:96px;flex:none;position:relative;margin:0;background-size:400% 200%}
+.opening .portrait{width:160px;height:170px;margin:auto}
+.canvas details>summary{cursor:pointer;color:var(--gold);padding:10px 0}
+.canvas textarea{width:100%;min-height:64px}
+.canvas .utilities:not([open]){border-block:1px solid #e9c48040}
+.canvas .online>article{padding:12px 0}
+.negotiation{border-top:1px solid #e9c48044;margin-top:12px;padding-top:14px}
+@media(max-width:500px){.voice .portrait{width:62px;height:74px}.canvas{padding:18px}.canvas .online>button{width:100%}}

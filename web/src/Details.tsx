@@ -237,8 +237,8 @@ export function Chart({ g, l }: { g: Game; l: number }) {
       53,
       atCamp(g.scene)
         ? l
-          ? "Your party is at the camp below the tower."
-          : "Rombonganmu berkemah di kaki menara."
+          ? "You are at the camp below the tower."
+          : "Kau berkemah di kaki menara."
         : l
           ? "You are here. The bell marks the way."
           : "Kamu di sini. Ikuti suara lonceng.",

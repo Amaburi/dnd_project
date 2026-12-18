@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.2.1
+# Ashwoven · Menara Pasang 1.3.0
 
 [Panduan beta Mac, uji provider dan pemulihan save](BETA.md)
 
@@ -48,7 +48,15 @@ Setelah epilog buka Takhta & sumpah. Kirim gandum di Velis, pilih sumpah di Nama
 
 Saat membuat karakter pilih Ras dan pratinjau ekspresi. Nara tetap Human perempuan. Atlas ilustrasi memiliki sedikit variasi proporsi dan ekspresi. Setelah epilog buka Jelajah untuk menemui empat NPC. Perjalanan memajukan musim. Hadiah masuk ke Tas. Pilihan busana tampil sebagai ikon di lembar karakter dan memengaruhi cek lokal. Portrait tetap sama.
 
-## Sesi AI di komputer sendiri
+## Prolog dan interaksi 1.3.0
+
+Petualangan baru di launcher langsung menghubungkan tokoh ke campaign aktif setelah prolog. Tombol Kelola campaign tersedia untuk riwayat, pemulihan dan save lama. Membuat tokoh baru di campaign lama tetap memakai dunia dan rekan yang sudah direkrut di sana. Rombongan mengikuti data server. Galeri ekspresi menampilkan contoh tokoh, termasuk kenalan di luar rombongan.
+
+Pilih Jelajah → Kedai → Berangkat untuk menemui Bram sebelum memasuki menara. Tanyakan risiko atau bayaran, tolak tawaran atau terima dan temui penerima. Isi titipan, tujuan, riwayat dan kepercayaan memengaruhi percakapan. Dialog pilihan serta kontrak memakai aturan lokal. Label kelas dan ras menjelaskan gaya bermain dan latar cerita, tanpa menambahkan bonus mekanis baru.
+
+Input bebas memakai AI secara default di launcher. File HTML mandiri memakai aturan lokal. Bila server mengonfirmasi kegagalan interpretasi sebelum mekanik diproses di luar combat, permainan mencoba kata kunci lokal dan mempertahankan teks yang tidak dikenali. Hasil lokal tidak mengubah combat server. Bila respons hilang atau status aksi belum pasti, periksa riwayat sebelum mencoba lagi. Tidak ada pengiriman ulang otomatis.
+
+## Kelola campaign di komputer sendiri
 
 Gunakan Node 24, backend Go dari branch yang sama, dan MongoDB replica set untuk transaksi. Ikuti petunjuk root README untuk menyiapkan backend dan provider. Jalankan backend serta bridge pada mesin lokal tepercaya. Tetap gunakan loopback. Token operator memberi akses ke semua campaign dan hanya boleh berada di server atau proses bridge.
 
@@ -61,7 +69,7 @@ export ASH_MAX_ACTIONS=50
 npm run live
 ```
 
-Buka http://127.0.0.1:4173 kemudian Sesi AI. Mulai sesi bila diperlukan. Coba “Aku menyapa Lyra dan menanyakan arti tiga dentang.” Lanjutkan dengan “Aku berjalan ke utara.” Respons bergantung pada model. Gunakan Cek riwayat untuk menyegarkan status. Mode offline tetap terpisah dan hanya mengirim ringkasan jika dipilih. Panel combat muncul setelah encounter disiapkan di backend.
+Buka http://127.0.0.1:4173 dan pilih Petualangan baru. Untuk save lama gunakan Kelola campaign. Coba “Aku menyapa Lyra dan menanyakan arti tiga dentang.” Lanjutkan dengan “Aku berjalan ke utara.” Respons bergantung pada model. Gunakan Cek riwayat untuk menyegarkan status. Mode offline tetap terpisah dan hanya mengirim ringkasan jika dipilih. Panel combat muncul setelah encounter disiapkan di backend.
 
 Batas bridge menghitung percobaan aksi pemain dan monster per proses, termasuk retry. Mulai ulang mereset penghitung. Satu aksi dapat memicu beberapa panggilan provider. Biaya adalah estimasi dari pricing di configs/config.yaml. Gunakan batas provider untuk mengendalikan tagihan. Pengetesan otomatis memakai stub dan server HTTP simulasi tanpa tagihan.
 
@@ -83,7 +91,7 @@ Setelah epilog pilih Jelajah → Terima tugas → Temui. Kontrak ditentukan oleh
 - Menjual memberi 14 emas. Pengirim kehilangan 2 kepercayaan, penerima kehilangan 1. Nilai kepercayaan dibatasi −5 sampai +5. NPC dengan nilai −2 atau lebih rendah menolak memberi tugas. Bayar 3 emas untuk memperbaiki satu poin di lokasi NPC itu. Ramuan berharga 5 emas dengan batas dua botol.
 - Zirah kulit memberi +1 saat membuka pintu, zirah perak mengurangi balasan penjaga dari 3 ke 2 HP, jubah zamrud memberi +2 pada lagu dan jubah bintang memberi +2 untuk mengurai sihir. Hanya satu efek busana aktif.
 - Kronik memuat 30 pengiriman terakhir. NPC mengingat pengiriman terakhir yang melibatkannya dalam rentang tersebut. Kepercayaan dan emas tetap ada meski catatan lama keluar dari riwayat.
-- Sesi AI dari layar permainan menyediakan Isi dari progres lokal. Periksa konteks sebelum mengirim. Ini menyertakan nama, situasi, lokasi, status keluarga, politik dan aktivitas kontrak tanpa foto. Aksi dikirim sebagai karakter server yang dipilih. Catat di Kronik menyalin hingga 1.600 karakter per respons, maksimum delapan respons. Teks itu ikut diekspor dalam save. Statistik server dan lokal tetap dikelola terpisah.
+- Kelola campaign dari layar permainan menyediakan Isi dari progres lokal. Periksa konteks sebelum mengirim. Ini menyertakan nama, situasi, lokasi, status keluarga, politik dan aktivitas kontrak tanpa foto. Aksi dikirim sebagai karakter server yang dipilih. Catat di Kronik menyalin hingga 1.600 karakter per respons, maksimum delapan respons. Teks itu ikut diekspor dalam save. Statistik server dan lokal tetap dikelola terpisah.
 
 ## Kitab Pasang 0.9
 
@@ -93,7 +101,7 @@ Buka Kitab Pasang di layar permainan untuk melihat 20 monster dan daftar mantra.
 - Lindung menahan serangan, mengisi dua fokus dan membuat musuh melemah pada giliran berikutnya. Tidak bisa dipakai dua kali berurutan. Pulih menghabiskan dua fokus. Minum ramuan memakan satu giliran.
 - Fokus mulai dari 3 dan maksimum 5. Kelas dengan spesialisasi kunci mendapat bonus Percik, pengurai sihir mendapat bonus Lindung, penyanyi mendapat bonus Nyanyian. Zirah kulit membantu Percik, zirah perak mengurangi balasan, jubah zamrud memperkuat Nyanyian dan jubah bintang memperkuat Gelombang.
 - Setiap monster yang baru ditaklukkan menghasilkan 5 emas. Enam kemenangan pertama atas monster berbeda masing-masing memberi satu poin permanen. Tiga jalur masing-masing bisa ditingkatkan dua kali. Ada enam poin total, tanpa reset. Kekalahan mengembalikanmu dengan 6 HP dan tidak menghancurkan jiwa.
-- Ujian memakai simulasi lokal dengan perilaku musuh berbasis kondisi. Hasil kemenangan dan tingkat penguasaan bisa disertakan dalam konteks Sesi AI. Duel ini tidak mengubah data combat Go.
+- Ujian memakai simulasi lokal dengan perilaku musuh berbasis kondisi. Hasil kemenangan dan tingkat penguasaan bisa disertakan dalam konteks Kelola campaign. Duel ini tidak mengubah data combat Go.
 
 Uji dengan npm test, npm run build lalu python tests/trial.py dengan Playwright Chromium terpasang. Variabel CHROME opsional untuk path browser.
 
@@ -115,7 +123,7 @@ Build mandiri memakai WebP. Slot manual dan otomatis tetap memakai kunci penyimp
 
 ## Jejak Dunia 1.1
 
-Buka **Sesi AI** lalu lihat **Jejak dunia**. Setiap campaign memiliki satu jam giliran, reputasi Warga, reputasi Penjaga dan daftar laporan. Semua karakter dalam campaign berbagi reputasi. Sesi baru melanjutkan keadaan tersebut. Save offline tetap terpisah.
+Buka **Kelola campaign** lalu lihat **Jejak dunia**. Setiap campaign memiliki satu jam giliran, reputasi Warga, reputasi Penjaga dan daftar laporan. Semua karakter dalam campaign berbagi reputasi. Sesi baru melanjutkan keadaan tersebut. Save offline tetap terpisah.
 
 Pada campaign baru, coba cari sesuatu di tangga batu atau bicara dengan Lyra. Hasil bergantung pada interpretasi model dan aturan server. Sebagai contoh, jika ancaman dikenali pada giliran 4, laporan jatuh tempo pada giliran 7. Membantu Lyra atau menepati janji kepadanya sampai akhir giliran 7 bisa mencegah laporan masuk. Membayar lebih saja tidak cukup. Jika laporan masuk, reputasi Penjaga berkurang 15. Laporan yang sudah masuk tidak dibatalkan secara retroaktif.
 
@@ -134,7 +142,7 @@ WorldState.Advance menghitung efek berdasarkan interaksi yang berhasil diproses.
 
 ## Dewan Pelabuhan
 
-Pada 1.1.1, buka Sesi AI → Jejak dunia → Dewan Pelabuhan setelah aksi pertama berhasil dicatat. Campaign baru dari npm run campaign berisi tiga wakil. Untuk Menara Pasang versi lama, pastikan backend baru sudah aktif dan ASH_CAMPAIGN serta DND_API_TOKEN mengarah ke campaign yang benar. Di direktori web jalankan `npm run council` sekali. Perintah ini menambahkan wakil yang belum ada, mempertahankan Lyra lama dan berhenti jika nama sudah dipakai NPC lain. Hindari dua proses pemasangan bersamaan. Dewan mulai bekerja ketika minimal dua kursi terisi. Lakukan build ulang setelah memperbarui source.
+Pada 1.1.1, buka Kelola campaign → Jejak dunia → Dewan Pelabuhan setelah aksi pertama berhasil dicatat. Campaign baru dari npm run campaign berisi tiga wakil. Untuk Menara Pasang versi lama, pastikan backend baru sudah aktif dan ASH_CAMPAIGN serta DND_API_TOKEN mengarah ke campaign yang benar. Di direktori web jalankan `npm run council` sekali. Perintah ini menambahkan wakil yang belum ada, mempertahankan Lyra lama dan berhenti jika nama sudah dipakai NPC lain. Hindari dua proses pemasangan bersamaan. Dewan mulai bekerja ketika minimal dua kursi terisi. Lakukan build ulang setelah memperbarui source.
 
 | Wakil | Mandat | Dampak kebijakan |
 |---|---|---|
@@ -171,7 +179,7 @@ PASS berarti pemetaan aksi skill_check, persuasion, relief benar dan narasi kedu
 
 ## Penduduk Menara Pasang · 1.1.2
 
-Jalankan build dari checkout repo lengkap. Direktori di Sesi AI membaca profil publik dari internal/cast/public.json. Detail cerita masih dalam bahasa Indonesia. Saat offline, gunakan pencarian, filter kelompok, tautan relasi, dan pratinjau delapan ekspresi. Beberapa tokoh berbagi atlas wajah. Kelompok Rekan menandai calon pendamping, tanpa otomatis mengubah anggota party.
+Jalankan build dari checkout repo lengkap. Direktori di Kelola campaign membaca profil publik dari internal/cast/public.json. Detail cerita masih dalam bahasa Indonesia. Saat offline, gunakan pencarian, filter kelompok, tautan relasi, dan pratinjau delapan ekspresi. Beberapa tokoh berbagi atlas wajah. Kelompok Rekan menandai calon pendamping, tanpa otomatis mengubah anggota party.
 
 Campaign lokal baru mendapat 100 NPC melalui npm run campaign. Untuk campaign lama, jalankan server yang sudah diperbarui, lalu dari web dengan DND_API_TOKEN dan ASH_CAMPAIGN yang sesuai jalankan `npm run cast`. Impor melewati nama dan kursi dewan yang sudah terisi, termasuk NPC mati. Periksa jumlah yang ditambahkan. NPC kustom yang bentrok tetap dipertahankan dan profil presetnya bisa tidak tersedia.
 
@@ -187,7 +195,7 @@ Panel Rombongan & kabar menampilkan delapan kabar terakhir. Setiap tiga giliran,
 
 ## Companion Intelligence & Combat · 1.1.4
 
-Buka Sesi AI → Rombongan & kabar setelah merekrut rekan. Rekan dari save 1.1.3 memperoleh perlengkapan awal saat giliran berikutnya tersimpan. Profil dan tas disimpan saat berpisah. Setiap rekan memiliki senjata tetap, AC, HP, satu keahlian, satu ramuan dan perban (empat untuk perawat, satu untuk lainnya). Perlengkapan belum bisa dipertukarkan.
+Buka Kelola campaign → Rombongan & kabar setelah merekrut rekan. Rekan dari save 1.1.3 memperoleh perlengkapan awal saat giliran berikutnya tersimpan. Profil dan tas disimpan saat berpisah. Setiap rekan memiliki senjata tetap, AC, HP, satu keahlian, satu ramuan dan perban (empat untuk perawat, satu untuk lainnya). Perlengkapan belum bisa dipertukarkan.
 
 Kosongkan draf di luar pertarungan. Pilih taktik lalu kirim aksi. Perintah memakai satu giliran. Contoh perintah yang bisa diketik langsung
 
@@ -203,9 +211,9 @@ Pada 0 HP rekan gugur. Jika pukulan terakhir berupa kerusakan nekrotik sebesar H
 
 ## Companion Intelligence & Combat · 1.1.5
 
-Versi ini mengganti bantuan per ronde untuk encounter server yang baru menggulir initiative. Encounter lama tanpa slot rekan tetap memakai aturan 1.1.4 sampai berakhir. Duel offline tetap tersendiri. Persiapkan encounter di backend dengan karakter pemain dan monster, lalu buka Sesi AI → Gulir inisiatif. Rekan aktif ikut d20 secara otomatis dan dapat diserang monster pada gilirannya. Angka di samping nama adalah total initiative.
+Versi ini mengganti bantuan per ronde untuk encounter server yang baru menggulir initiative. Encounter lama tanpa slot rekan tetap memakai aturan 1.1.4 sampai berakhir. Duel offline tetap tersendiri. Persiapkan encounter di backend dengan karakter pemain dan monster, lalu buka Kelola campaign → Gulir inisiatif. Rekan aktif ikut d20 secara otomatis dan dapat diserang monster pada gilirannya. Angka di samping nama adalah total initiative.
 
-Giliran rekan berjalan otomatis setelah 1,3 detik saat panel Sesi AI terbuka. Matikan centang untuk memprosesnya satu per satu. Giliran pemain dan monster tetap memakai tombol masing-masing. Jika koneksi putus, cek riwayat dan urutan giliran sebelum mencoba lagi. Setiap resolusi otomatis memakai satu jatah aksi bridge.
+Giliran rekan berjalan otomatis setelah 1,3 detik saat panel Kelola campaign terbuka. Matikan centang untuk memprosesnya satu per satu. Giliran pemain dan monster tetap memakai tombol masing-masing. Jika koneksi putus, cek riwayat dan urutan giliran sebelum mencoba lagi. Setiap resolusi otomatis memakai satu jatah aksi bridge.
 
 ### Keputusan rekan
 
@@ -226,7 +234,7 @@ Setiap kit awal memperoleh lima emas. Kit lama dilengkapi saat giliran berikutny
 
 ## Bentrokan dinamis dan otonomi rekan · 1.1.6
 
-Berlaku untuk Sesi AI di campaign yang dibuat dengan npm run campaign (created_by bernilai ashwoven-local). Gunakan backend dan web versi yang sama. Tidak perlu membuat encounter manual. Campaign baru membekali Nara dengan rapier. Karakter lama tanpa senjata dapat menyerang dengan tangan kosong.
+Berlaku untuk Kelola campaign di campaign yang dibuat dengan npm run campaign (created_by bernilai ashwoven-local). Gunakan backend dan web versi yang sama. Tidak perlu membuat encounter manual. Campaign baru membekali Nara dengan rapier. Karakter lama tanpa senjata dapat menyerang dengan tangan kosong.
 
 1. Mulai sesi. Ketik "Aku menyerang pengawal kerajaan" atau pilih Mulai bentrokan → Pengawal Kerajaan → Kirim aksi. Panel menawarkan 12 jenis monster katalog dan satu jenis pengawal. Teks bebas menggunakan parser provider. Nama musuh harus dikenali. Melihat lawan saja tidak memicu pertarungan bila parser mengklasifikasikannya sebagai pengamatan.
 2. Deklarasi pertama membuat encounter dan menggulir inisiatif tanpa damage. Rekan aktif ikut serta. Saat giliran pemain, pilih Serang untuk menyiapkan perintah lalu kirim. Perintah eksplisit seperti `/serang Goblin` memakai resolusi lokal. Akhiri giliran untuk meneruskan urutan dan menetapkan kemenangan. Proses giliran monster melalui tombol seperti biasa.
@@ -239,7 +247,7 @@ Rekan yang keberatan dua kali atas serangan terhadap pengawal pergi ketika ada g
 
 ## Melanjutkan petualangan · 1.1.7
 
-Buka save lokal, pilih Sesi AI lalu Hubungkan di luar pertarungan. Nama, ras, varian, latar belakang dan kelas menentukan identitas dalam campaign. Kombinasi yang sama membuka karakter server yang sama. Karakter baru memakai preset level 3 dengan subkelas pertama dan belati. HP, inventaris dan hasil tempur server terpisah dari save lokal. Pilih ringkasan untuk menyertakan konteks lokal.
+Buka save lokal, pilih Kelola campaign lalu Hubungkan di luar pertarungan. Nama, ras, varian, latar belakang dan kelas menentukan identitas dalam campaign. Kombinasi yang sama membuka karakter server yang sama. Karakter baru memakai preset level 3 dengan subkelas pertama dan belati. HP, inventaris dan hasil tempur server terpisah dari save lokal. Pilih ringkasan untuk menyertakan konteks lokal.
 
 Browser memeriksa status aksi tertunda saat sesi dibuka kembali pada alamat dan profil yang sama. Jika giliran atau encounter berubah, cek riwayat sebelum melupakan aksi. Menghapus data situs juga menghapus tautan dan aksi tertunda. Save lokal menyimpan satu cadangan per slot jika ruang cukup dan mencoba membacanya ketika data utama rusak.
 

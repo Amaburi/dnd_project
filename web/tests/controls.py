@@ -26,6 +26,9 @@ with sync_playwright() as p:
         click("Petualangan baru")
         audit()
         click("Mulai perjalanan")
+        click("Siapa aku?")
+        click("Ikuti jejak anak itu")
+        click("Dekati menara")
         audit()
         for panels, close in [(["Karakter","Tas","Rombongan","Ekspresi","Peta","Kronik","Simpan & muat"],"Tutup"),
                               (["Character","Bag","Party","Expressions","Map"],"Close")]:

@@ -32,7 +32,18 @@ export function validLife(x: Life) {
   );
 }
 export function journey(g: Game, event: string): Game {
-  if (g.scene !== "end") return g;
+  if (g.scene !== "end") {
+    const x = g.trip ?? homeLife();
+    if (
+      !g.unified ||
+      !g.hp ||
+      !/^port[0-3]$/.test(event) ||
+      x.port === Number(event[4]) ||
+      x.season >= 999999
+    )
+      return g;
+    return { ...g, trip: { port: Number(event[4]), season: x.season + 1 } };
+  }
   const x = { ...(g.life ?? homeLife()) };
   let hp = g.hp;
   if (x.soul === 2) return g;
