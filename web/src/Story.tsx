@@ -1,3 +1,7 @@
+import { Market } from "./Market";
+import { Chat } from "./Cast";
+import { Orders } from "./Orders";
+import { locals } from "./quests";
 import { Almanac } from "./Almanac";
 import { clock, crossing } from "./clock.ts";
 import { Route } from "./Hub";
@@ -45,11 +49,16 @@ export function Story({
   map: boolean;
   face: (i: number, m: number, g?: Game) => ReactNode;
 }) {
-  const x = g.life ?? homeLife(),
+  const x = g.life ?? { ...homeLife(), ...g.trip },
     t = (a: string, b: string) => (l ? b : a);
   const [view, V] = useState(map ? 0 : x.partner ? 3 : 1),
     [dest, D] = useState(x.port),
-    [origin, O] = useState(x.port);
+    [station, stationTab] = useState(0);
+  const accessible =
+    !!g.hp &&
+    !g.tides?.arena &&
+    !["open", "forced", "hit", "miss"].includes(g.scene) &&
+    (g.scene === "end" || !!g.unified);
   const points = [
       [51, 53],
       [21, 30],
@@ -61,7 +70,7 @@ export function Story({
     const next = journey(g, e);
     if (next !== g) {
       change(next);
-      if (next.life?.partner !== x.partner) V(3);
+      if (next.life && next.life.partner !== x.partner) V(3);
     }
   };
   const n = view === 2 ? 2 : 1,
@@ -136,24 +145,36 @@ export function Story({
         </article>
       ) : (
         <>
-          <nav>
-            {[t("Peta", "Map"), "Kael", "Lyra", t("Keluarga", "Family")].map(
-              (s, i) => (
-                <button key={i} aria-pressed={view === i} onClick={() => V(i)}>
-                  {s}
-                </button>
-              ),
-            )}
-          </nav>
+          {g.scene === "end" && (
+            <nav>
+              {[t("Peta", "Map"), "Kael", "Lyra", t("Keluarga", "Family")].map(
+                (s, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={view === i}
+                    onClick={() => V(i)}
+                  >
+                    {s}
+                  </button>
+                ),
+              )}
+            </nav>
+          )}
           {view === 0 ? (
             <>
-              <Almanac g={g} l={l} change={change} />
+              {accessible && <Almanac g={g} l={l} change={change} />}
+              <div className="mapKey">
+                <span>◉ {t("Lokasi", "Here")}</span>
+                <span>◇ {t("Tujuan", "Destination")}</span>
+                <span>✦ {t("Titipan", "Delivery")}</span>
+                <span>┄ {t("Rute", "Route")}</span>
+              </div>
               <div className="chart">
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none">
                   <line
-                    key={origin + "-" + dest}
-                    x1={points[origin][0]}
-                    y1={points[origin][1]}
+                    key={x.port + "-" + dest}
+                    x1={points[x.port][0]}
+                    y1={points[x.port][1]}
                     x2={points[dest][0]}
                     y2={points[dest][1]}
                   />
@@ -166,25 +187,37 @@ export function Story({
                       left: points[i][0] + "%",
                       top: points[i][1] + "%",
                     }}
+                    aria-current={i === x.port ? "location" : undefined}
                     aria-pressed={i === dest}
                     onClick={() => {
-                      O(x.port);
+                      stationTab(0);
                       D(i);
                     }}
                   >
+                    <span aria-hidden>
+                      {i === x.port ? "◉ " : i === dest ? "◇ " : ""}
+                      {g.ledger?.active?.to === i ? "✦ " : ""}
+                    </span>
                     {s}
                   </button>
                 ))}
               </div>
               <Route g={g} l={l} i={dest} />
               <p>{lifeText({ ...x, port: dest }, l)}</p>
-              {dest !== x.port ? (
+              {!accessible ? (
+                <small>
+                  {t(
+                    "Perjalanan terkunci saat bertarung atau sebelum epilog save lawas.",
+                    "Travel locked during combat or before a legacy save’s epilogue.",
+                  )}
+                </small>
+              ) : dest !== x.port ? (
                 <button onClick={() => run("port" + dest)}>
                   <Ship />
                   {t("Berlayar ke ", "Sail to ")}
                   {p[dest]} · {crossing(g, dest, l)}
                 </button>
-              ) : dest === 3 ? (
+              ) : dest === 3 && g.scene === "end" ? (
                 <button
                   onClick={() => {
                     if (
@@ -202,6 +235,45 @@ export function Story({
                 </button>
               ) : (
                 <small>{t("Kamu di sini", "You are here")}</small>
+              )}
+              {accessible && dest === x.port && (
+                <>
+                  <div className="routes">
+                    {[
+                      t("Sapa", "Greet") + " " + locals[x.port],
+                      t("Pasar", "Market"),
+                      t("Titipan", "Deliveries"),
+                    ].map((label, index) => (
+                      <button
+                        key={index}
+                        aria-pressed={station === index}
+                        onClick={() => stationTab(index)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {station === 0 ? (
+                    <Chat
+                      key={x.port}
+                      name={locals[x.port]}
+                      l={l}
+                      hero={g}
+                      trust={g.ledger?.trust[x.port]}
+                    />
+                  ) : station === 1 ? (
+                    <Market key={x.port} g={g} l={l} change={change} />
+                  ) : (
+                    <Orders
+                      g={g}
+                      l={l}
+                      change={(next) => {
+                        D(next.life?.port ?? next.trip?.port ?? x.port);
+                        change(next);
+                      }}
+                    />
+                  )}
+                </>
               )}
             </>
           ) : view === 3 ? (
@@ -338,7 +410,7 @@ export function Story({
               ) : (
                 <button
                   onClick={() => {
-                    O(x.port);
+                    stationTab(0);
                     D(target);
                     V(0);
                   }}

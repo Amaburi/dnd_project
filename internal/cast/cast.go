@@ -11,6 +11,10 @@ import (
 //go:embed public.json
 var public []byte
 
+//go:embed voices.json
+var stories []byte
+var voices map[string][2]string
+
 //go:embed secrets.json
 var private []byte
 
@@ -24,6 +28,9 @@ var secrets map[string]string
 var byName = map[string]Profile{}
 
 func init() {
+	if err := json.Unmarshal(stories, &voices); err != nil {
+		panic(err)
+	}
 	if err := json.Unmarshal(public, &profiles); err != nil {
 		panic(err)
 	}
@@ -65,11 +72,17 @@ func Secret(n *models.NPC) string {
 	return ""
 }
 func Context(n *models.NPC) string {
+	if Visitor(n) {
+		history := map[string]string{"Pelaut": "Kapal pertamanya pulang tanpa awak.", "Pengungsi": "Ombak mengambil rumahnya.", "Pemburu hadiah": "Pernah diburu atas kesalahan orang lain.", "Utusan desa": "Desanya diselamatkan satu karung gandum."}
+		return " Riwayat: " + history[n.Role]
+	}
+
 	if !Match(n) {
 		return ""
 	}
 	p := byName[n.Name]
 	s := fmt.Sprintf(" %s, %d tahun. %s %s.", p.Race, p.Age, p.Tie, p.Peer)
+	s += " Riwayat pribadi dalam sudut pandang NPC: " + voices[n.Name][0]
 	if fact := Secret(n); fact != "" {
 		s += " Rahasia yang boleh dibagikan: " + fact
 	}

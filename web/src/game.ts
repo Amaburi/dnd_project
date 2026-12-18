@@ -106,6 +106,7 @@ import { validLedger, type Ledger } from "./quests.ts";
 import { validTides, type Tides } from "./tides.ts";
 import { validCamp, type Camp } from "./camp.ts";
 export type Game = {
+  bargain?: { day: number; port: number; discount: boolean };
   minutes?: number;
   expectingSince?: number;
   unified?: boolean;
@@ -338,7 +339,15 @@ export function decode(raw: string): Game {
         !validLife(g.life) ||
         !!g.life.soul !== (g.hp === 0))) ||
     (g.sex !== undefined && !["f", "m"].includes(g.sex)) ||
-    (g.camp !== undefined && (g.scene !== "end" || !validCamp(g.camp))) ||
+    (g.bargain !== undefined &&
+      (!g.bargain ||
+        !Number.isSafeInteger(g.bargain.day) ||
+        g.bargain.day < 1 ||
+        g.bargain.day > 999999 ||
+        ![0, 1, 2, 3].includes(g.bargain.port) ||
+        typeof g.bargain.discount !== "boolean")) ||
+    (g.camp !== undefined &&
+      ((!g.unified && g.scene !== "end") || !validCamp(g.camp))) ||
     (g.tides !== undefined && !validTides(g.tides, g)) ||
     (g.trip !== undefined &&
       (!g.unified ||

@@ -1574,3 +1574,18 @@ section.haven > button,
 .watch[data-season="1"]{border-color:#f6c679}
 .watch[data-season="2"]{border-color:#d88754;color:#ffd5a1}
 .watch[data-season="3"]{border-color:#9ed0e0;color:#d9f4fe}
+.mapKey{display:flex;gap:8px 17px;align-items:center;justify-content:center;flex-wrap:wrap;margin:12px 0;font-size:.87em;color:#e7c88c}
+.mapKey span:first-child,.chart button[aria-current="location"]{color:#99ffcb}
+.chart button[aria-current="location"]{border:2px solid #87dea9;background:#063b2b}
+.chart button[aria-pressed="true"]:not([aria-current]){background:#614921;color:#fff3cf;outline:1px solid #ebce83;outline-offset:2px}
+.chart svg{pointer-events:none}
+.legacy .chart button{width:auto}
+.exchange,.bazaar{padding:14px 0;border-top:1px solid #be9b5c77;clear:both}
+.exchange button,.bazaar button{margin:4px;max-width:97%;white-space:normal}
+.bazaar .goods{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 12px}
+.bazaar .goods small{display:block;font-size:.8em}
+.bazaar .goods .tile{height:48px;width:48px;flex:none;margin:0}
+.legacy .voice .portrait,.exchange .voice .portrait,.bazaar .voice .portrait{width:74px;height:84px;flex:none;margin:0;position:relative}
+.exchange .voice,.bazaar .voice{justify-content:flex-start}
+.exchange .voice p,.bazaar .voice p{font-size:1rem;line-height:1.5}
+@media(max-width:520px){.legacy .chart{aspect-ratio:1.3}.legacy .chart button{padding:5px 7px;font-size:13px}.legacy .voice .portrait,.bazaar .voice .portrait{width:54px;height:64px}.mapKey{font-size:13px}.mapKey span{white-space:nowrap}}

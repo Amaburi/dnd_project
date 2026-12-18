@@ -4,7 +4,7 @@ import { Hub, Report } from "./Hub";
 import { Explore, Gear } from "./Explore";
 import { Court } from "./Court";
 import { Story } from "./Story";
-import { Faces, preset, tile, Stats, Chart } from "./Details";
+import { Faces, preset, tile, Stats } from "./Details";
 import { useState } from "react";
 import { Heart } from "lucide-react";
 import {
@@ -126,11 +126,11 @@ export function Pack({ g, lang: l, change, tab }: Props & { tab: string }) {
     return <Hub g={g} l={l} change={change} face={portrait} />;
   if (tab === "explore") return <Explore g={g} l={l} change={change} />;
   if (tab === "realm") return <Court g={g} l={l} change={change} />;
-  if (tab === "life" || (tab === "map" && g.scene === "end"))
+  if (tab === "life" || tab === "map")
     return (
       <Story g={g} l={l} change={change} map={tab === "map"} face={portrait} />
     );
-  if (tab === "map") return <Chart g={g} l={l} />;
+
   if (tab === "sheet")
     return (
       <section className="sheet">

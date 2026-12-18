@@ -91,10 +91,12 @@ export function Cast({
   talk,
   order,
   canGift,
+  hero,
 }: {
   l: number;
   world?: World;
   canGift?: boolean;
+  hero?: import("./game").Game;
   order?: (command: string) => void;
   talk?: (line: string) => void;
 }) {
@@ -338,7 +340,7 @@ export function Cast({
           )}
           {world.visitors?.map((v) => (
             <article key={v.name}>
-              <Face name={v.name} visitor={v.race} mood={0} />
+              <Chat name={v.name} visitor={v} hero={hero} l={l} talk={talk} />
               <strong>{v.name}</strong>
               <small>
                 {v.role} · {v.trait} · {v.goal}
@@ -369,6 +371,14 @@ export function Cast({
               <Face name={name} mood={mood} />
             </div>
             <h3>{name}</h3>
+            <Chat
+              key={name}
+              l={l}
+              name={name}
+              hero={hero}
+              trust={known?.disposition}
+              talk={talk}
+            />
             <small>
               {active.role} · {active.race} · {active.age} {t("tahun", "years")}{" "}
               · {active.trait}
@@ -512,5 +522,135 @@ export function Cast({
         )}
       </details>
     </>
+  );
+}
+
+import histories from "../../internal/cast/voices.json";
+const visitorStories: Record<string, string[]> = {
+  Pelaut: [
+    "Kapal pertamaku pulang tanpa awak. Aku mencari orang yang berani mengikuti jalurnya.",
+    "My first ship returned without a crew. I need someone brave enough to follow its course.",
+  ],
+  Pengungsi: [
+    "Ombak mengambil rumahku. Masih ada tempat di dermaga untuk keluargaku?",
+    "The waves took my home. Is there room at the docks for my family?",
+  ],
+  "Pemburu hadiah": [
+    "Dulu aku diburu atas kesalahan orang lain. Sekarang aku memeriksa sendiri setiap laporan.",
+    "I was hunted for someone else’s crime. Now I check every report myself.",
+  ],
+  "Utusan desa": [
+    "Desaku pernah selamat berkat satu karung gandum. Sekarang giliranku mengantar bantuan.",
+    "One sack of grain saved my village. Now it’s my turn to carry aid.",
+  ],
+};
+export function Chat({
+  name,
+  l,
+  visitor,
+  hero,
+  trust = 0,
+  talk,
+}: {
+  name: string;
+  l: number;
+  visitor?: { role: string; race: string; goal: string };
+  hero?: import("./game").Game;
+  trust?: number;
+  talk?: (line: string) => void;
+}) {
+  const [topic, set] = useState(0);
+  const profile = people.get(name);
+  const bio = (histories[name as keyof typeof histories] ??
+    visitorStories[visitor?.role ?? ""])?.[l];
+  if (!bio) return null;
+  const t = (id: string, en: string) => (l ? en : id);
+  const options = [
+    t("Ceritakan masa lalumu.", "Tell me your story."),
+    t("Apa yang kau cari?", "What do you seek?"),
+    t("Ada orang yang kau kenal?", "Who do you know?"),
+  ];
+  const first = bio.split(". ")[0];
+  const greeting =
+    trust < 0
+      ? t(
+          "Aku belum lupa yang terjadi. Mau bicara soal apa?",
+          "I haven’t forgotten. What do you want?",
+        )
+      : trust > 0
+        ? t(
+            "Senang kau datang lagi. Duduklah sebentar.",
+            "Good to see you again. Sit a while.",
+          )
+        : t("Panggil aku ", "Call me ") +
+          name +
+          ". " +
+          (first === bio
+            ? t("Punya waktu untuk satu cerita?", "Time for a story?")
+            : first + ".");
+  const line = [
+    greeting,
+    bio,
+    t("Yang kuinginkan sekarang sederhana. ", "My aim now? ") +
+      (profile?.goal ?? visitor?.goal) +
+      ".",
+    profile
+      ? t(
+          "Aku " +
+            profile.tie.toLowerCase() +
+            " " +
+            profile.peer +
+            ". Kalau bertemu, sebut namaku.",
+          "Ask " + profile.peer + " about our history. Tell them I sent you.",
+        )
+      : "",
+  ][topic];
+  return (
+    <div className="exchange">
+      {topic > 0 && (
+        <div className="voice">
+          {hero && portrait(0, 0, hero)}
+          <p>
+            <b>{hero?.name ?? t("Kamu", "You")}</b>
+            {options[topic - 1]}
+          </p>
+        </div>
+      )}
+      <div className="voice" aria-live="polite">
+        <Face
+          name={name}
+          visitor={visitor?.race}
+          mood={topic === 1 ? 6 : trust < 0 ? 2 : topic ? 1 : 0}
+        />
+        <p>
+          <b>
+            {name} · {profile?.role ?? visitor?.role}
+          </b>
+          {line}
+        </p>
+      </div>
+      {options.slice(0, profile ? 3 : 2).map(
+        (q, i) =>
+          i + 1 !== topic && (
+            <button key={q} onClick={() => set(i + 1)}>
+              {q}
+            </button>
+          ),
+      )}
+      {talk && topic > 0 && (
+        <button
+          onClick={() =>
+            talk(
+              t("Aku bertanya kepada ", "I ask ") +
+                name +
+                t(" tentang kisahnya. ", " about their story. ") +
+                options[topic - 1],
+            )
+          }
+        >
+          {t("Lanjutkan percakapan", "Continue conversation")}
+        </button>
+      )}
+    </div>
   );
 }

@@ -1,11 +1,13 @@
+import { Chat } from "./Cast";
+import { Market } from "./Market";
 import { clock } from "./clock.ts";
 import { useState, type ReactNode } from "react";
-import { base, prices, trades, campAction, type Event } from "./camp";
+import { base, campAction, type Event } from "./camp";
 import { locals, parcels } from "./quests";
 import { ports } from "./Story";
 import { ids } from "./roster";
 import { stats, points, init } from "./tides";
-import { tile } from "./Details";
+
 import type { Game } from "./game";
 export function Goals({
   g,
@@ -145,41 +147,7 @@ export function Hub({
       </strong>
       <small role="status">{msg}</small>
       {shop ? (
-        <>
-          <div className="visitor">
-            {tile(12 + [0, 2, 1, 3][i], "items")}
-            {locals[i]}
-          </div>
-          <p>
-            {tr(
-              "Bekal termurah di Velis. Kepercayaan +2 membuka diskon tenda.",
-              "Velis has cheap rations. Trust +2 unlocks a tent discount.",
-            )}
-          </p>
-          {trades.map((e, j) =>
-            action(
-              e,
-              (l
-                ? [
-                    "Buy food",
-                    "Buy potion",
-                    "Pitch tent",
-                    "Sell food",
-                    "Sell potion",
-                  ]
-                : [
-                    "Beli bekal",
-                    "Beli ramuan",
-                    "Bangun tenda",
-                    "Jual bekal",
-                    "Jual ramuan",
-                  ])[j] +
-                " · " +
-                (j < 3 ? "−" : "+") +
-                prices(g)[j],
-            ),
-          )}
-        </>
+        <Market g={g} l={l} change={change} />
       ) : (
         <>
           {action(
@@ -222,6 +190,10 @@ export function Hub({
                   "Listen to the waves. We start the trial with one extra focus.",
                 )}
           </p>
+          <details key={who}>
+            <summary>{tr("Ngobrol di dekat api", "Talk by the fire")}</summary>
+            <Chat name={who === 1 ? "Kael" : "Lyra"} hero={g} l={l} />
+          </details>
           {action(
             who === 1 ? "kael" : "lyra",
             who === 1

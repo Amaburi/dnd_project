@@ -38,3 +38,18 @@ test("support consumed once, cannot stack in same season", () => {
 });
 test("reject invalid camp", () =>
   assert.throws(() => decode(JSON.stringify({ ...g, camp: { food: -1 } }))));
+
+test("one bargain per day, no cross-port discount and no benefit after betrayal", () => {
+  const a = campAction(g, "haggle");
+  assert.equal(prices(a)[1], 4);
+  assert.equal(campAction(a, "haggle"), a);
+  assert.equal(prices(journey(a, "port1"))[1], 5);
+  assert.equal(prices(advance(a, DAY))[1], 5);
+  const bad = campAction(
+    { ...g, ledger: { ...g.ledger, trust: [-1, 0, 0, 0] } },
+    "haggle",
+  );
+  assert.equal(prices(bad)[1], 5);
+  assert.equal(campAction(bad, "haggle"), bad);
+  assert.equal(campAction({ ...g, hp: 0 }, "haggle").hp, 0);
+});

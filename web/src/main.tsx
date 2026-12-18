@@ -73,6 +73,7 @@ const icons = {
   rest: Moon,
 };
 function App() {
+  const [mapLocked, setMapLocked] = useState(false);
   const [rules, Rules] = useState(false);
   const [preview, setPreview] = useState(0);
   const [lang, L] = useState<0 | 1>(0),
@@ -187,6 +188,7 @@ function App() {
   const liveView = (embedded: boolean) => (
     <Live
       embedded={embedded}
+      lockMap={setMapLocked}
       explore={() => B("explore")}
       fallback={(input) => {
         Rules(true);
@@ -337,7 +339,7 @@ function App() {
           <button onClick={() => B("online")}>
             {tr("Kelola campaign", "Manage campaign")}
           </button>
-          <small>Ashwoven · 1.3.1</small>
+          <small>Ashwoven · 1.3.2</small>
         </section>
       )}
       {page === "create" && (
@@ -425,6 +427,7 @@ function App() {
                   return (
                     <button
                       key={id}
+                      disabled={id === "map" && mapLocked}
                       title={labels[id]}
                       aria-label={labels[id]}
                       onClick={() => B(id)}
@@ -445,8 +448,8 @@ function App() {
               </div>
 
               <span>
-                {game.life
-                  ? ports(lang)[game.life.port]
+                {game.life || game.trip
+                  ? ports(lang)[game.life?.port ?? game.trip?.port ?? 0]
                   : camp
                     ? tr("Kemah", "Camp")
                     : tr("Menara Pasang", "Tide Tower")}

@@ -1,6 +1,6 @@
 import { portraitCell } from "./portraits";
 import { useState, useEffect, useRef } from "react";
-import { races, classes, atCamp, type Game, type Scene } from "./game";
+import { races, classes, type Game, type Scene } from "./game";
 import { catalog } from "./catalog";
 import { saves, skills } from "./proficiency";
 import { faceFor } from "./realm";
@@ -225,68 +225,6 @@ export function Stats({ g, l }: { g: Game; l: number }) {
         ✦ Proficiency +2 ·{" "}
         {skills[catalog.backgrounds.indexOf(g.background)].join(" · ")}
       </p>
-    </>
-  );
-}
-export function Chart({ g, l }: { g: Game; l: number }) {
-  const [i, I] = useState(0);
-  const ports = [
-    [
-      l ? "Tide Tower" : "Menara Pasang",
-      51,
-      53,
-      atCamp(g.scene)
-        ? l
-          ? "You are at the camp below the tower."
-          : "Kau berkemah di kaki menara."
-        : l
-          ? "You are here. The bell marks the way."
-          : "Kamu di sini. Ikuti suara lonceng.",
-    ],
-    [
-      "Aruna",
-      21,
-      30,
-      l
-        ? "Western court · passage closed by the storm."
-        : "Istana barat · jalur tertutup badai.",
-    ],
-    [
-      "Velis",
-      81,
-      30,
-      l
-        ? "Northern port · salt ships are waiting for the tide."
-        : "Pelabuhan utara · kapal garam menunggu pasang.",
-    ],
-    [
-      "Namar",
-      54,
-      81,
-      l
-        ? "Southern oasis · a pearl market beyond the dunes."
-        : "Oasis selatan · pasar mutiara di balik bukit pasir.",
-    ],
-  ] as const;
-  return (
-    <>
-      <div className="chart">
-        {ports.map(([title, x, y], j) => (
-          <button
-            key={j}
-            style={{ left: x + "%", top: y + "%" }}
-            aria-pressed={j === i}
-            onClick={() => I(j)}
-          >
-            {title}
-          </button>
-        ))}
-      </div>
-      <h3>{ports[i][0]}</h3>
-      <p aria-live="polite">{ports[i][3]}</p>
-      <small>
-        {l ? "Sail after the tower epilogue" : "Berlayar setelah epilog menara"}
-      </small>
     </>
   );
 }
