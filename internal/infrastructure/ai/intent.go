@@ -69,7 +69,7 @@ func (s *Service) ExtractIntent(ctx context.Context, req *IntentRequest) (*Inten
 		Model:          s.config.Model,
 		Temperature:    Float(GetTemperature("intent_extraction")),
 		MaxTokens:      400,
-		ResponseFormat: JSONObjectFormat(),
+		ResponseFormat: decisionFormat(s.config, "intent"),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("AI request failed: %w", err)

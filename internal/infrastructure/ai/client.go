@@ -20,11 +20,12 @@ type Client interface {
 
 // ChatRequest represents a chat completion request
 type ChatRequest struct {
-	Messages  []Message `json:"messages"`
-	Model     string    `json:"model,omitempty"`
-	MaxTokens int       `json:"max_tokens,omitempty"`
-	Stream    bool      `json:"stream,omitempty"`
-	Stop      []string  `json:"stop,omitempty"`
+	ReasoningEffort string    `json:"reasoning_effort,omitempty"`
+	Messages        []Message `json:"messages"`
+	Model           string    `json:"model,omitempty"`
+	MaxTokens       int       `json:"max_tokens,omitempty"`
+	Stream          bool      `json:"stream,omitempty"`
+	Stop            []string  `json:"stop,omitempty"`
 
 	// These four are pointers because 0 is a meaningful value for every one
 	// of them. As plain floats with omitempty, `temperature: 0` was dropped
@@ -43,7 +44,8 @@ type ChatRequest struct {
 
 // ResponseFormat constrains the shape of a reply.
 type ResponseFormat struct {
-	Type string `json:"type"`
+	JSONSchema map[string]any `json:"json_schema,omitempty"`
+	Type       string         `json:"type"`
 }
 
 // JSONObjectFormat asks for a reply that parses as a JSON object, which is

@@ -17,7 +17,7 @@ Instalasi mengunduh dependensi, menjalankan tes web dan membangun aplikasi. Saat
 node web/mac.mjs provider
 ```
 
-Perintah opsional ini mengizinkan hingga dua permintaan berbayar Groq menggunakan data fiktif. Periksa hasil PASS, model dan jumlah token. Jika gagal, cek akses model di akun provider. Launcher memakai konfigurasi Groq bawaan. Jika model di configs/config.yaml berubah, sesuaikan juga model pengujian melalui cmd/provider-check.
+Perintah opsional ini mengizinkan hingga dua permintaan berbayar Groq menggunakan data fiktif. Periksa hasil PASS, model dan jumlah token. Jika gagal, cek akses model di akun provider. Launcher dan tes memakai AI_MODEL dari beta.env, lalu environment terminal, lalu openai/gpt-oss-120b. Untuk menguji alternatif, pilih openai/gpt-oss-20b. Keduanya memakai JSON Schema ketat untuk aksi dan taktik. Estimasi biaya menggunakan tarif input biasa dan output tanpa diskon cache.
 
 ## Main
 
@@ -45,3 +45,14 @@ Jika campaign sudah ada sebelum instalasi, simpan ID MongoDB campaign 24 digit h
 ## Pengujian pengembang
 
 Dari root jalankan `go test ./internal/cast -run TestBetaLongCampaign -count=1` untuk 1.000 giliran dengan pemuatan ulang setiap 25 giliran. Simulasi ini menguji model dunia dan companion secara lokal. Untuk tes MongoDB dan browser lengkap lihat README web. Jalankan `python tests/controls.py` dari web setelah build untuk audit kontrol navigasi utama dan `python tests/benchmark.py dist/index.html` untuk lima pengukuran waktu buka lokal.
+
+## Pembaruan dari 1.2.0
+
+Jalankan ulang `node web/mac.mjs install` untuk memperbarui server lokal. File beta.env yang sudah ada tetap dipertahankan. Untuk campaign baru ketika database lama mengalami IndexKeySpecsConflict, tambahkan dua baris berikut ke ~/.ashwoven/beta.env dan pastikan akun MongoDB berhak membuat database tersebut.
+
+```dotenv
+AI_MODEL=openai/gpt-oss-120b
+MONGODB_DATABASE=ashwoven_beta_120
+```
+
+Jika melanjutkan campaign lama, pilih nama database tempat campaign itu disimpan. Mengubah nama database tidak memindahkan data atau mengubah indeks lama. Gunakan `node web/mac.mjs provider` sebelum `new` atau `play`. Kegagalan HTTP 400 saat pembuatan JSON terjadi di provider sebelum respons masuk ke parser lokal.

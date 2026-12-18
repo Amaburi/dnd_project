@@ -89,6 +89,14 @@ func (c *OpenAICompatibleClient) ChatCompletion(ctx context.Context, req *ChatRe
 		req.Model = c.config.Model
 	}
 
+	if groqOSS(c.config.BaseURL, req.Model) {
+		copyReq := *req
+		copyReq.ReasoningEffort = "low"
+		if copyReq.MaxTokens > 0 && copyReq.MaxTokens < 1536 {
+			copyReq.MaxTokens = 1536
+		}
+		req = &copyReq
+	}
 	// Retry logic
 	var lastErr error
 	for attempt := 0; attempt <= c.config.MaxRetries; attempt++ {

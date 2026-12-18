@@ -14,6 +14,20 @@ import (
 	"time"
 )
 
+// Never include raw provider responses, prompts or credentials in diagnostics.
+func failure(stage string, err error) error {
+	var remote *ai.Error
+	if errors.As(err, &remote) {
+		if remote.StatusCode == 400 && strings.Contains(strings.ToLower(remote.Message), "generate json") {
+			return fmt.Errorf("%s HTTP 400 · provider could not generate JSON", stage)
+		}
+		return fmt.Errorf("%s failed · HTTP %d (0 means no usable response)", stage, remote.StatusCode)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("%s timed out", stage)
+	}
+	return fmt.Errorf("%s failed during response processing or validation", stage)
+}
 func check(ctx context.Context, cfg ai.ClientConfig) error {
 	svc, err := ai.NewService(cfg)
 	if err != nil {
@@ -22,14 +36,17 @@ func check(ctx context.Context, cfg ai.ClientConfig) error {
 	defer svc.Close()
 	result, err := svc.ExtractIntent(ctx, &ai.IntentRequest{Options: models.ActionOptions{Actor: "Nara", Skills: []models.Skill{models.SkillPersuasion}}, PlayerInput: "Aku mencoba membujuk dewan agar mendukung bantuan pangan untuk penduduk.", Situation: "Public port council hearing. The party can lobby for food relief."})
 	if err != nil {
-		return errors.New("intent request failed; check key, model, network, rate limits and JSON support")
+		return failure("intent", err)
 	}
 	fmt.Printf("Intent: %s · %s · %s (%d tokens)\n", result.Intent.Action, result.Intent.Skill, result.Intent.Proposal, result.TokensUsed)
 	if result.Intent.Action != models.IntentSkillCheck || result.Intent.Skill != models.SkillPersuasion || result.Intent.Proposal != models.Relief {
 		return errors.New("model returned an unexpected petition; no changes applied")
 	}
 	reply, err := svc.GenerateNarrative(ctx, &ai.NarrativeRequest{PlayerInput: "Aku menunggu hasil sidang.", Location: "Pelabuhan Menara Pasang", RecentEvents: "The council approved food relief by two votes. The vote has ended.", DMStyle: "Jawab satu kalimat dalam bahasa Indonesia.", NarrativeVoice: "Bahasa Indonesia"})
-	if err != nil || strings.TrimSpace(reply.Narrative) == "" {
+	if err != nil {
+		return failure("narration", err)
+	}
+	if strings.TrimSpace(reply.Narrative) == "" {
 		return errors.New("narration missing or provider unavailable")
 	}
 	fmt.Printf("Narration received (%d tokens). Total reported tokens: %d\n", reply.TokensUsed, reply.TokensUsed+result.TokensUsed)
@@ -49,7 +66,7 @@ func run() error {
 		url = "https://api.groq.com/openai/v1"
 		key = "GROQ_API_KEY"
 		if *model == "" {
-			*model = "llama-3.3-70b-versatile"
+			*model = "openai/gpt-oss-120b"
 		}
 	case "openai":
 		url = "https://api.openai.com/v1"
