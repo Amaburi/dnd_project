@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.3.0
+# Ashwoven · Menara Pasang 1.3.1
 
 [Panduan beta Mac, uji provider dan pemulihan save](BETA.md)
 
@@ -34,7 +34,7 @@ Unggah delapan PNG atau WebP, masing-masing maksimal 4.000.000 byte, tiap sisi 6
 
 ## Jejak hidup 0.4
 
-Setelah epilog, pilih Jejak hidup. Temani Kael di Aruna atau Lyra di Velis, kembali ke menara dan temui mereka di Aruna untuk menikah. Buka tab Keluarga untuk menunda, adopsi atau kehamilan. Dua perjalanan memajukan dua musim sampai kelahiran Ari. Desa dan relasi memakai cabang lokal tetap. Satu pasangan dan satu anak per save.
+Setelah epilog, pilih Jejak hidup. Temani Kael di Aruna atau Lyra di Velis, kembali ke menara dan temui mereka di Aruna untuk menikah. Buka tab Keluarga untuk menunda, adopsi atau kehamilan. Kehamilan memasuki tahap kedua setelah 90 hari dan kelahiran setelah 270 hari kalender permainan. Desa dan relasi memakai cabang lokal tetap. Satu pasangan dan satu anak per save.
 
 Di Namar, melintasi Tirai menyebabkan kematian setelah konfirmasi. Pilih ritual untuk pulang dengan 6 HP. Memutus benang mengunci perjalanan dalam save itu. Salinan lama masih bisa dimuat. Tumbang dalam pertempuran menara tetap bisa dipulihkan lewat istirahat.
 
@@ -46,7 +46,15 @@ Setelah epilog buka Takhta & sumpah. Kirim gandum di Velis, pilih sumpah di Nama
 
 ## Jelajah 0.6
 
-Saat membuat karakter pilih Ras dan pratinjau ekspresi. Nara tetap Human perempuan. Atlas ilustrasi memiliki sedikit variasi proporsi dan ekspresi. Setelah epilog buka Jelajah untuk menemui empat NPC. Perjalanan memajukan musim. Hadiah masuk ke Tas. Pilihan busana tampil sebagai ikon di lembar karakter dan memengaruhi cek lokal. Portrait tetap sama.
+Saat membuat karakter pilih Ras dan pratinjau ekspresi. Nara tetap Human perempuan. Atlas ilustrasi memiliki sedikit variasi proporsi dan ekspresi. Setelah epilog buka Jelajah untuk menemui empat NPC. Waktu perjalanan mengikuti jarak dan musim keberangkatan. Hadiah masuk ke Tas. Pilihan busana tampil sebagai ikon di lembar karakter dan memengaruhi cek lokal. Portrait tetap sama.
+
+## Kalender dan pelayaran 1.3.1
+
+Jam menggunakan format 24 jam dan tanggal DD/MM/YYYY. Cerita baru dimulai pukul 08:00 pada 1 Maret 1248. Waktu hanya berjalan saat melakukan aksi. Buka jam di Jelajah atau peta pelayaran untuk menunggu 1 jam, 8 jam, 1 hari, 7 hari atau 30 hari. Dua pilihan terpanjang memerlukan konfirmasi. Menunggu tidak memulihkan HP.
+
+Durasi dasar dari Menara Pasang ke Aruna, Velis dan Namar masing-masing 6, 12 dan 36 jam. Aruna–Velis 8 jam, Aruna–Namar 24 jam dan Velis–Namar 18 jam. Rute berlaku dua arah. Musim semi dimulai Maret, panas Juni, gugur September dan dingin Desember. Faktor durasi sesuai musim keberangkatan adalah 1, 0,875, 1,25 dan 1,5 dengan pembulatan ke atas per 15 menit. Papan tugas diperbarui setiap tengah malam. Titipan aktif tetap tersimpan. Bantuan kemah dan kabar politik mengikuti musim kalender.
+
+Jam save menggabungkan waktu lokal dengan selisih menit dari aksi server yang sudah dikonfirmasi. Gerakan eksplorasi server memakan 60 menit, percakapan 10 menit, aksi pemain dalam combat 1 menit dan aksi lain 5 menit. Waktu perjalanan antarpelabuhan dan menunggu tersimpan di save lokal. Simulasi NPC, politik server dan tenggat berbasis giliran tetap memakai tick masing-masing. Memuat ulang browser tidak menghabiskan waktu. Untuk save lama, setiap kenaikan nomor musim lama dihitung sebagai satu hari sejak awal cerita.
 
 ## Prolog dan interaksi 1.3.0
 
@@ -85,7 +93,7 @@ ASH_WEB_TEST=1 MONGODB_TEST_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' go t
 
 ## Kontrak dan ingatan 0.7
 
-Setelah epilog pilih Jelajah → Terima tugas → Temui. Kontrak ditentukan oleh musim, lokasi, kepercayaan dan politik saat diterima. Tujuannya tetap jika kamu berlayar ke tempat lain. Satu kontrak aktif per save. Untuk mengganti busana tutup dialog dan buka Tas. Tekan nama titipan di layar utama untuk kembali.
+Setelah epilog pilih Jelajah → Terima tugas → Temui. Kontrak ditentukan oleh hari, lokasi, kepercayaan dan politik saat diterima. Tujuannya tetap jika kamu berlayar ke tempat lain. Satu kontrak aktif per save. Untuk mengganti busana tutup dialog dan buka Tas. Tekan nama titipan di layar utama untuk kembali.
 
 - Serahkan menggunakan d20 melawan DC 12. Bonus dasar +2, kepercayaan positif penerima menambah hingga +5, busana yang cocok +3. Berhasil memberi kedua NPC +1 dan 6 hingga 11 emas. Terlambat memberi 3 emas.
 - Menjual memberi 14 emas. Pengirim kehilangan 2 kepercayaan, penerima kehilangan 1. Nilai kepercayaan dibatasi −5 sampai +5. NPC dengan nilai −2 atau lebih rendah menolak memberi tugas. Bayar 3 emas untuk memperbaiki satu poin di lokasi NPC itu. Ramuan berharga 5 emas dengan batas dua botol.
@@ -95,7 +103,7 @@ Setelah epilog pilih Jelajah → Terima tugas → Temui. Kontrak ditentukan oleh
 
 ## Kitab Pasang 0.9
 
-Buka Kitab Pasang di layar permainan untuk melihat 20 monster dan daftar mantra. Ujian baru tersedia setelah epilog Menara Pasang. Pilih wilayah lalu berlayar bila perlu. Bepergian memajukan musim seperti biasa. Simpan sebelum duel jika ingin mengulang dari kondisi semula. HP dan ramuan dibawa dari save lokal. Ketika duel berlangsung menu utama dan simpan tetap tersedia. Keluar melalui Mundur untuk membuka kembali tas dan peta. Mundur mempertahankan HP serta pemakaian ramuan, lalu monster pulih saat ditantang kembali.
+Buka Kitab Pasang di layar permainan untuk melihat 20 monster dan daftar mantra. Ujian baru tersedia setelah epilog Menara Pasang. Pilih wilayah lalu berlayar bila perlu. Periksa jam tiba sebelum berangkat. Simpan sebelum duel jika ingin mengulang dari kondisi semula. HP dan ramuan dibawa dari save lokal. Ketika duel berlangsung menu utama dan simpan tetap tersedia. Keluar melalui Mundur untuk membuka kembali tas dan peta. Mundur mempertahankan HP serta pemakaian ramuan, lalu monster pulih saat ditantang kembali.
 
 - Percik menggunakan d20 dengan DC 11 dan memulihkan satu fokus. Gelombang membutuhkan dua fokus dan menghentikan regenerasi. Nyanyian menghabiskan tiga fokus dan menembus cangkang.
 - Lindung menahan serangan, mengisi dua fokus dan membuat musuh melemah pada giliran berikutnya. Tidak bisa dipakai dua kali berurutan. Pulih menghabiskan dua fokus. Minum ramuan memakan satu giliran.

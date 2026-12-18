@@ -9,14 +9,15 @@ import (
 // WorldState is owned by the campaign, not by the current session or narrator.
 // Only committed player turns tick the clock. An old campaign starts at zero.
 type WorldState struct {
-	Life    *SocialLife   `json:"life,omitempty" bson:"life,omitempty"`
-	Council *Council      `json:"council,omitempty" bson:"council,omitempty"`
-	Tick    int64         `json:"tick" bson:"tick"`
-	Locals  int           `json:"locals" bson:"locals"`
-	Watch   int           `json:"watch" bson:"watch"`
-	Archive bool          `json:"archive" bson:"archive"`
-	Pending []WorldReport `json:"pending" bson:"pending"`
-	Recent  []WorldChange `json:"recent" bson:"recent"`
+	ElapsedMinutes int64         `json:"elapsed_minutes" bson:"elapsed_minutes"`
+	Life           *SocialLife   `json:"life,omitempty" bson:"life,omitempty"`
+	Council        *Council      `json:"council,omitempty" bson:"council,omitempty"`
+	Tick           int64         `json:"tick" bson:"tick"`
+	Locals         int           `json:"locals" bson:"locals"`
+	Watch          int           `json:"watch" bson:"watch"`
+	Archive        bool          `json:"archive" bson:"archive"`
+	Pending        []WorldReport `json:"pending" bson:"pending"`
+	Recent         []WorldChange `json:"recent" bson:"recent"`
 }
 type WorldReport struct {
 	Witness string             `json:"-" bson:"witness"`

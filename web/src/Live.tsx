@@ -1,3 +1,4 @@
+import { clock, withLive } from "./clock.ts";
 import { locals, parcels } from "./quests";
 import { portrait } from "./Character";
 import { snapshot } from "./mirror";
@@ -237,6 +238,7 @@ export function Live({
       scene:
         embedded && !scene && hero?.live?.actor === id
           ? JSON.stringify({
+              time: clock(hero, 1).text,
               scene: hero.scene,
               hero: hero.name,
               background: hero.background,
@@ -520,13 +522,12 @@ export function Live({
                             ),
                           )
                         )
-                          restore({
-                            ...g,
-                            live: {
+                          restore(
+                            withLive(g, {
                               ...g.live,
                               state: snapshot(world, g.live.actor),
-                            },
-                          });
+                            }),
+                          );
                       })
                     }
                   >

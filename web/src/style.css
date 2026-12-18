@@ -1562,3 +1562,15 @@ section.haven > button,
 .canvas .online>article{padding:12px 0}
 .negotiation{border-top:1px solid #e9c48044;margin-top:12px;padding-top:14px}
 @media(max-width:500px){.voice .portrait{width:62px;height:74px}.canvas{padding:18px}.canvas .online>button{width:100%}}
+.watch{display:flex;align-items:center;align-self:center;gap:.6em;padding:.38rem 1.15rem;margin:.35rem 0;color:#f2dfb4;background:#041d19de;border-block:1px solid #c7a66795;letter-spacing:.045em;font-variant-numeric:tabular-nums;font-size:clamp(13px,2vw,16px)}
+.watch span{font-size:1.2em;color:#ffcf72}
+.watch[data-phase="0"] span{color:#c2e0ff}
+.game:has(.watch[data-phase="0"]) .world{filter:brightness(.64) saturate(.85) hue-rotate(16deg)}
+.game:has(.watch[data-phase="3"]) .world{filter:sepia(.24)}
+.almanac{padding:10px 0 14px;border-bottom:1px solid #cfb77a5e;margin-bottom:10px}
+.almanac summary{cursor:pointer;color:var(--gold);font-variant-numeric:tabular-nums}
+.almanac button{margin:3px;font-size:.95em;padding:8px 12px}
+.watch[data-season="0"]{border-color:#85c2a1}
+.watch[data-season="1"]{border-color:#f6c679}
+.watch[data-season="2"]{border-color:#d88754;color:#ffd5a1}
+.watch[data-season="3"]{border-color:#9ed0e0;color:#d9f4fe}

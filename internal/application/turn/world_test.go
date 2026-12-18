@@ -20,3 +20,14 @@ func TestReputationChangesResolvedDC(t *testing.T) {
 		}
 	}
 }
+
+func TestAshwovenClock(t *testing.T) {
+	h := newHarness(t, `{"action":"narrative","confidence":"high"}`, "The tide turns.")
+	r := request("look around")
+	r.Ashwoven = true
+	r.World = models.WorldState{Tick: 6, ElapsedMinutes: 1439}
+	result, err := h.service.TakeAction(context.Background(), r)
+	if err != nil || result.Event.WorldAfter.ElapsedMinutes != 1444 || result.Event.WorldTick != 7 {
+		t.Fatalf("%+v %v", result, err)
+	}
+}

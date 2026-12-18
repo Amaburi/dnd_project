@@ -1078,6 +1078,18 @@ func (s Service) TakeAction(ctx context.Context, req *Request) (*Result, error) 
 	fact.Outcome = parsed.Intent.NPCOutcome
 	fact.Discovery = result.Interaction != nil && result.Interaction.Succeeded && len(result.Interaction.Discovered) > 0
 	next, changeset := req.World.Advance(fact)
+	if req.Ashwoven {
+		switch {
+		case fight != nil || opening:
+			next.ElapsedMinutes++
+		case parsed.Intent.Action == models.IntentMove:
+			next.ElapsedMinutes += 60
+		case parsed.Intent.Action == models.IntentTalk:
+			next.ElapsedMinutes += 10
+		default:
+			next.ElapsedMinutes += 5
+		}
+	}
 	if provoked {
 		next.Watch = max(-100, next.Watch-20)
 		next.Locals = max(-100, next.Locals-5)

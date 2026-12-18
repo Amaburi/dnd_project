@@ -1,3 +1,4 @@
+import { clock } from "./clock.ts";
 import { useState, type ReactNode } from "react";
 import { base, prices, trades, campAction, type Event } from "./camp";
 import { locals, parcels } from "./quests";
@@ -101,7 +102,7 @@ export function Hub({
   const c = g.camp ?? base(),
     tr = (a: string, b: string) => (l ? b : a),
     i = g.life?.port ?? 0,
-    season = g.life?.season ?? 1;
+    season = clock(g, l).text;
   const action = (e: Event, label: string) => {
     const v = campAction(g, e);
     return (
@@ -121,7 +122,7 @@ export function Hub({
     <section className="haven">
       <div className={"panorama " + (shop ? "market" : "firelight")}>
         <strong>
-          {ports(l)[i]} · {tr("Musim", "Season")} {season}
+          {ports(l)[i]} · {season}
         </strong>
       </div>
       <div className="gender">

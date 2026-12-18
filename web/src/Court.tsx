@@ -1,3 +1,4 @@
+import { clock, crossing } from "./clock.ts";
 import { decree, emptyRealm, standing, type Realm } from "./realm";
 import { journey, homeLife } from "./life";
 import { tile } from "./Details";
@@ -31,7 +32,7 @@ export function Court({
       <div className="panorama">
         <div className={"vista port" + x.port} />
         <strong>
-          {ports(l)[x.port]} · {t("Musim", "Season")} {x.season}
+          {ports(l)[x.port]} · {clock(g, l).text}
         </strong>
       </div>
       <div className="reputation">
@@ -86,7 +87,7 @@ export function Court({
                 <button onClick={() => change(journey(g, "port" + goal))}>
                   <Ship />
                   {t("Berlayar ke ", "Sail to ")}
-                  {ports(l)[goal]} · +1 {t("musim", "season")}
+                  {ports(l)[goal]} · {crossing(g, goal, l)}
                 </button>
               </>
             ) : x.port === 2 ? (

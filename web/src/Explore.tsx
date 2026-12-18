@@ -1,3 +1,5 @@
+import { Almanac } from "./Almanac";
+import { crossing } from "./clock.ts";
 import { Orders } from "./Orders";
 import { gear } from "./quests";
 import type { Game } from "./game";
@@ -84,6 +86,7 @@ export function Explore({ g, l, change }: Props) {
     extra = [9, 11, 10, 9][i];
   return (
     <section className="council">
+      <Almanac g={g} l={l} change={change} />
       <div className="panorama">
         <div className={"vista interiors port" + art} />
         <strong>{places[i]}</strong>
@@ -97,7 +100,7 @@ export function Explore({ g, l, change }: Props) {
       </div>
       {!here ? (
         <button onClick={() => change(journey(g, "port" + i))}>
-          {l ? "Travel" : "Berangkat"} · +1 {l ? "season" : "musim"}
+          {l ? "Travel" : "Berangkat"} · {crossing(g, i, l)}
         </button>
       ) : (
         <article>

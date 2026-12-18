@@ -1,3 +1,4 @@
+import { day, crossing } from "./clock.ts";
 import { Bargain } from "./Bargain";
 import { Face } from "./Cast";
 import { portrait } from "./Character";
@@ -137,8 +138,8 @@ export function Orders({
             }
           </small>
           {!q.active ? (
-            q.history.some((h) => h.when === x.season && h.from === i) ? (
-              <p>{t("Kembalilah musim depan.", "Come back next season.")}</p>
+            q.history.some((h) => h.when === day(g) && h.from === i) ? (
+              <p>{t("Kembalilah besok.", "Come back tomorrow.")}</p>
             ) : (
               <Bargain
                 key={[c.from, c.to, c.when, c.kind].join()}
@@ -151,7 +152,7 @@ export function Orders({
             )
           ) : i !== c.to ? (
             <button onClick={() => change(journey(g, "port" + c.to))}>
-              {t("Temui", "Meet")} {dest} · +1 {t("musim", "season")}
+              {t("Temui", "Meet")} {dest} · {crossing(g, c.to, l)}
             </button>
           ) : (
             <>

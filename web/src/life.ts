@@ -1,3 +1,4 @@
+import { advance, now, travelMinutes, clock } from "./clock.ts";
 import type { Game } from "./game.ts";
 export const homeLife = () => ({
   port: 0,
@@ -42,7 +43,11 @@ export function journey(g: Game, event: string): Game {
       x.season >= 999999
     )
       return g;
-    return { ...g, trip: { port: Number(event[4]), season: x.season + 1 } };
+    const port = Number(event[4]),
+      next = advance(g, travelMinutes(g, port));
+    return next === g
+      ? g
+      : { ...next, trip: { port, season: clock(next).serial } };
   }
   const x = { ...(g.life ?? homeLife()) };
   let hp = g.hp;
@@ -56,8 +61,9 @@ export function journey(g: Game, event: string): Game {
     else return g;
   } else if (/^port[0-3]$/.test(event) && x.port !== Number(event[4])) {
     x.port = Number(event[4]);
-    x.season++;
-    if (x.family === 2 || x.family === 3) x.family++;
+    const next = advance({ ...g, life: x }, travelMinutes(g, x.port));
+    if (next.minutes === g.minutes) return g;
+    return { ...next, life: { ...next.life!, season: clock(next).serial } };
   } else if (event === "veil" && x.port === 3) {
     x.soul = 1;
     hp = 0;
@@ -76,5 +82,8 @@ export function journey(g: Game, event: string): Game {
     else if (!x.partner && x[event] === 3 && x.port === 1) x.partner = n;
     else return g;
   } else return g;
-  return validLife(x) ? { ...g, life: x, hp } : g;
+  if (!validLife(x)) return g;
+  const next = { ...g, life: x, hp };
+  if (event === "begin") next.expectingSince = now(g);
+  return advance(next, event === "ritual" ? 360 : 15);
 }

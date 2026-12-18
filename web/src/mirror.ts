@@ -5,6 +5,7 @@ export function snapshot(w: World, id: string) {
   return {
     campaign: w.campaign,
     actor: id,
+    elapsed: w.world.elapsed_minutes ?? 0,
     turn: w.world.tick,
     revision: w.revision,
     hp: a.hp ? String(a.hp.current) + "/" + a.hp.maximum : "—",
@@ -15,6 +16,8 @@ export function snapshot(w: World, id: string) {
 }
 export function validMirror(v: ReturnType<typeof snapshot>) {
   return (
+    (v.elapsed === undefined ||
+      (Number.isSafeInteger(v.elapsed) && v.elapsed >= 0)) &&
     Number.isSafeInteger(v.turn) &&
     v.turn >= 0 &&
     Number.isSafeInteger(v.revision) &&

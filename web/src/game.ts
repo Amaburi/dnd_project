@@ -1,3 +1,4 @@
+import { advance, DAY, now } from "./clock.ts";
 import { validMirror, type snapshot } from "./mirror.ts";
 import { homeLife, validLife, type Life } from "./life.ts";
 export const names = ["Nara", "Kael", "Lyra", "Sera"];
@@ -105,6 +106,8 @@ import { validLedger, type Ledger } from "./quests.ts";
 import { validTides, type Tides } from "./tides.ts";
 import { validCamp, type Camp } from "./camp.ts";
 export type Game = {
+  minutes?: number;
+  expectingSince?: number;
   unified?: boolean;
   trip?: { port: number; season: number };
   camp?: Camp;
@@ -241,7 +244,18 @@ export function step(
     ...g.history,
     { scene: t.scene, action: a, roll, bonus, dc },
   ].slice(-100);
-  return t;
+  return advance(
+    t,
+    a === "rest"
+      ? 480
+      : a === "camp"
+        ? 60
+        : a === "talk" || a === "hint"
+          ? 10
+          : a === "strike" || a === "song"
+            ? 1
+            : 5,
+  );
 }
 export function read(slot: string): Game | null {
   let invalid = false;
@@ -298,6 +312,15 @@ export function decode(raw: string): Game {
     });
   if (
     !g ||
+    (g.minutes !== undefined &&
+      (!Number.isSafeInteger(g.minutes) ||
+        g.minutes < 0 ||
+        g.minutes >= 999999 * DAY)) ||
+    (g.expectingSince !== undefined &&
+      (!Number.isSafeInteger(g.expectingSince) ||
+        g.expectingSince > now(g) ||
+        g.expectingSince < -90 * DAY ||
+        ![2, 3].includes(g.life?.family))) ||
     (g.unified !== undefined && typeof g.unified !== "boolean") ||
     (g.mode !== undefined &&
       !["race", "class", "custom", "nara"].includes(g.mode)) ||

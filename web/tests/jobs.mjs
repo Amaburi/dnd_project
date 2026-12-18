@@ -1,3 +1,4 @@
+import { wait, DAY } from "../src/clock.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +9,7 @@ const start = decode(readFileSync("tests/v5.json", "utf8"));
 const accepted = task(start, "take"),
   c = accepted.ledger.active;
 const arrived = journey(accepted, "port" + c.to);
-test("season and cargo change offers, accepted terms persist", () => {
+test("day and cargo change offers, accepted terms persist", () => {
   assert.notDeepEqual(offer(start), offer({ ...start, realm: { cargo: 1 } }));
   assert.deepEqual(decode(JSON.stringify(arrived)).ledger.active, c);
   assert.equal(task(accepted, "deliver"), accepted);
@@ -27,7 +28,8 @@ test("breach blocks work until reparations", () => {
   assert.equal(task(g, "take"), g);
   const h = task(g, "repair");
   assert.equal(h.ledger.coins, 11);
-  assert.ok(task(h, "take").ledger.active);
+  assert.equal(task(h, "take"), h);
+  assert.ok(task(wait(h, DAY), "take").ledger.active);
   assert.equal(task(h, "buy"), h);
   assert.equal(task({ ...h, potions: 0 }, "buy").potions, 1);
 });
