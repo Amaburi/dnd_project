@@ -29,6 +29,11 @@ with sync_playwright() as driver:
             if(!button) throw Error(name+" "+get(".residentsGrid").innerText)
             button.click()
             await new Promise(r=>setTimeout(r,0))
+            const chat=get(".profile .exchange")
+            if(!chat||!chat.innerText.includes(name)) throw Error("Missing dialogue "+name)
+            chat.querySelector("button").click()
+            await new Promise(r=>setTimeout(r,0))
+            if(chat.querySelectorAll(".voice").length!==2)throw Error("Missing reply "+name)
             const positions = new Set()
             for (let i=0;i<8;i++){
                 await update(get('select'),String(i))

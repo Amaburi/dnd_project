@@ -33,6 +33,7 @@ export function Almanac({
       {[60, 480, DAY, 7 * DAY, 30 * DAY].map((m) => (
         <button
           key={m}
+          aria-label={(l ? "Wait " : "Tunggu ") + duration(m, l)}
           disabled={wait(g, m) === g}
           onClick={() => {
             if (

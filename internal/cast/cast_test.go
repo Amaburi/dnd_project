@@ -36,3 +36,18 @@ func TestProfiles(t *testing.T) {
 		t.Fatal(counts)
 	}
 }
+
+func TestDistinctHistories(t *testing.T) {
+	seen := map[string]bool{}
+	for _, n := range Residents("demo") {
+		for i, line := range voices[n.Name] {
+			if len(line) < 40 || seen[line] || i == 0 && !strings.Contains(Context(n), line) {
+				t.Fatal(n.Name)
+			}
+			seen[line] = true
+		}
+	}
+	if len(seen) != 200 {
+		t.Fatal(len(seen))
+	}
+}

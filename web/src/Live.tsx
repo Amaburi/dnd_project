@@ -1,9 +1,10 @@
+import { ports } from "./Story";
 import { clock, withLive } from "./clock.ts";
 import { locals, parcels } from "./quests";
 import { portrait } from "./Character";
 import { snapshot } from "./mirror";
 import { decode, classes, type Game } from "./game";
-import { Cast, Speaker } from "./Cast";
+import { Cast, Speaker, Chat } from "./Cast";
 import { WorldLedger } from "./WorldLedger";
 import { useEffect, useRef, useState } from "react";
 import { Die } from "./Die";
@@ -19,6 +20,7 @@ import {
 export function Live({
   embedded,
   explore,
+  lockMap,
   fallback,
   l,
   summary,
@@ -30,6 +32,7 @@ export function Live({
   l: number;
   embedded: boolean;
   explore: () => void;
+  lockMap: (v: boolean) => void;
   fallback: (input: string) => void;
   hero?: Game;
   restore: (g: Game) => void;
@@ -250,7 +253,7 @@ export function Live({
                 to: locals[hero.ledger.active.to],
                 item: parcels[l][hero.ledger.active.kind],
               },
-              port: hero.trip?.port ?? hero.life?.port,
+              port: ports(l)[hero.trip?.port ?? hero.life?.port ?? 0],
             })
           : scene,
       key: crypto.randomUUID(),
@@ -303,6 +306,12 @@ export function Live({
     await sync(false);
   }
   const fight = world?.fight;
+  useEffect(() => {
+    if (embedded) {
+      lockMap(!world || busy || !!job || !!fight);
+      return () => lockMap(false);
+    }
+  }, [embedded, world, busy, job, fight, lockMap]);
   function prepareCombat(input: string) {
     D(input);
     document.getElementById("live-action")?.focus();
@@ -377,7 +386,9 @@ export function Live({
                 {hero.name} · {classes[hero.role]}
               </b>
               {actor?.hp && "HP " + actor.hp.current + "/" + actor.hp.maximum} ·{" "}
-              {world?.scene || t("Menara Pasang", "Tide Tower")}
+              {hero.trip || hero.life
+                ? ports(l)[hero.trip?.port ?? hero.life?.port ?? 0]
+                : world?.scene || t("Menara Pasang", "Tide Tower")}
             </p>
           </div>
           {inherited.length > 0 && (
@@ -622,6 +633,7 @@ export function Live({
         {world?.world && <WorldLedger data={world} l={l} />}
         {world && (
           <Cast
+            hero={hero}
             l={l}
             world={world}
             canGift={actor?.gift}
@@ -765,6 +777,23 @@ export function Live({
               )}
               <b>{answer.speaker || "Sera"}</b>
               <p>{line}</p>
+              {answer.speaker && (
+                <details>
+                  <summary>
+                    {t("Kenali", "Get to know")} {answer.speaker}
+                  </summary>
+                  <Chat
+                    key={answer.speaker}
+                    name={answer.speaker}
+                    visitor={world?.visitors?.find(
+                      (v) => v.name === answer.speaker,
+                    )}
+                    hero={hero}
+                    l={l}
+                    talk={busy || job || draft ? undefined : (line) => D(line)}
+                  />
+                </details>
+              )}
             </>
           )}
           {roll &&

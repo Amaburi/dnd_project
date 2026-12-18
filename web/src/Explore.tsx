@@ -1,3 +1,5 @@
+import { Chat } from "./Cast";
+import { locals } from "./quests";
 import { Almanac } from "./Almanac";
 import { crossing } from "./clock.ts";
 import { Orders } from "./Orders";
@@ -104,10 +106,13 @@ export function Explore({ g, l, change }: Props) {
         </button>
       ) : (
         <article>
-          <div className="visitor">
-            {tile(12 + art, "items")}
-            <strong>{["Vey", "Elara", "Bram", "Thir"][i]}</strong>
-          </div>
+          <Chat
+            key={i}
+            name={locals[i]}
+            l={l}
+            hero={g}
+            trust={g.ledger?.trust[i]}
+          />
           {!g.ledger?.history.some((h) => h.from === i || h.to === i) && (
             <p>
               {found

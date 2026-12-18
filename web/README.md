@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.3.1
+# Ashwoven · Menara Pasang 1.3.2
 
 [Panduan beta Mac, uji provider dan pemulihan save](BETA.md)
 
@@ -47,6 +47,12 @@ Setelah epilog buka Takhta & sumpah. Kirim gandum di Velis, pilih sumpah di Nama
 ## Jelajah 0.6
 
 Saat membuat karakter pilih Ras dan pratinjau ekspresi. Nara tetap Human perempuan. Atlas ilustrasi memiliki sedikit variasi proporsi dan ekspresi. Setelah epilog buka Jelajah untuk menemui empat NPC. Waktu perjalanan mengikuti jarak dan musim keberangkatan. Hadiah masuk ke Tas. Pilihan busana tampil sebagai ikon di lembar karakter dan memengaruhi cek lokal. Portrait tetap sama.
+
+## Peta, pasar dan percakapan 1.3.2
+
+Di permainan baru, buka Peta dan pilih pelabuhan. Legenda menandai posisi, tujuan, titipan dan rute. Periksa jam tiba sebelum memilih Berlayar. Di pelabuhan, pilih Sapa untuk menanyakan kisah, tujuan atau kenalan warga. Buka Pasar untuk menjual barang, mengobrol atau menawar. Kesempatan menawar tersedia sekali sehari. Jika diterima, potongan satu emas berlaku untuk satu pembelian di pelabuhan tersebut. Perjalanan dan perdagangan mengikuti slot lokal. Slot klasik membuka pelayaran setelah epilog.
+
+Seratus warga tetap punya riwayat tersendiri dalam bahasa Indonesia dan Inggris. Pendatang memakai cerita berdasarkan pekerjaan. Percakapan pilihan bisa dimainkan tanpa koneksi AI.
 
 ## Kalender dan pelayaran 1.3.1
 

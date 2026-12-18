@@ -1,3 +1,4 @@
+import { Chat } from "./Cast";
 import { clock, crossing } from "./clock.ts";
 import { decree, emptyRealm, standing, type Realm } from "./realm";
 import { journey, homeLife } from "./life";
@@ -120,6 +121,15 @@ export function Court({
                     "One oath for life. Who will receive your offering?",
                   )}
                 </p>
+                {["Varos", "Ilya"].map((name) => (
+                  <details key={name}>
+                    <summary>
+                      {t("Bicara dengan ", "Speak to ")}
+                      {name}
+                    </summary>
+                    <Chat name={name} hero={g} l={l} />
+                  </details>
+                ))}
                 <div className="vows">
                   <div>
                     {tile(14, "kin")}
