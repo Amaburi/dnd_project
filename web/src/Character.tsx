@@ -1,3 +1,5 @@
+import { Face } from "./Cast";
+import { Guide } from "./Origins";
 import { Hub, Report } from "./Hub";
 import { Explore, Gear } from "./Explore";
 import { Court } from "./Court";
@@ -111,6 +113,7 @@ export function Builder({ g, lang: l, change }: Props) {
       <p>
         {specialtyName(g, l)} +5 · {l ? "Others" : "Lainnya"} +2
       </p>
+      <Guide g={g} l={l} />
       <Faces g={g} lang={l} labels={moods[l]} change={change} />
     </>
   );
@@ -222,29 +225,27 @@ export function Pack({ g, lang: l, change, tab }: Props & { tab: string }) {
   if (tab === "party")
     return (
       <section>
-        {actors.slice(0, 3).map((name, i) => (
-          <article className="member" key={i}>
-            {portrait(i, i ? 6 : g.hp < 5 ? 5 : 0, g)}
-            <div>
-              {name} · {classes[i || g.role]}
-              <small>
-                {i === 0
-                  ? g.hp + "/12 HP"
-                  : i === 1
-                    ? l
-                      ? "Keeps watch at camp"
-                      : "Menjaga kemah"
-                    : g.heard
-                      ? l
-                        ? "Melody learned"
-                        : "Nada dipelajari"
-                      : l
-                        ? "Ask about the bell"
-                        : "Tanya soal lonceng"}
-              </small>
-            </div>
-          </article>
-        ))}
+        <article className="member">
+          {portrait(0, 0, g)}
+          <div>
+            {g.name} · {classes[g.role]}
+            <small>HP {g.live?.state?.hp ?? g.hp + "/12"}</small>
+          </div>
+        </article>
+        {g.live?.state?.party.length ? (
+          g.live.state.party.map((n) => (
+            <article key={n} className="member">
+              <Face name={n} mood={0} visitor="Human" />
+              {n}
+            </article>
+          ))
+        ) : (
+          <p>
+            {l
+              ? "You travel alone. Meet someone, earn their trust and ask them to join."
+              : "Kau berjalan sendiri. Kenali seseorang, dapatkan kepercayaannya, lalu ajak dia ikut."}
+          </p>
+        )}
       </section>
     );
   return (

@@ -48,6 +48,7 @@ async function world() {
 function outcome(d) {
   return {
     confirmed: d.confirmed,
+    fallback: d.fallback,
     speaker: d.npc?.name || d.speaker,
     narration: d.narration || d.event?.narrative?.ai_generated_text,
     warning: d.warning,

@@ -1,4 +1,4 @@
-# Ashwoven 1.2.0 · Beta lokal di Mac
+# Ashwoven 1.3.0 · Beta lokal di Mac
 
 Gunakan salinan tepercaya dari repo lengkap dengan Node 24, npm, Go 1.21 atau lebih baru dan MongoDB replica set untuk transaksi. Gunakan database khusus beta. Jalankan dari direktori utama proyek, satu launcher saja. Pastikan port 8080 dan 4173 kosong. Jika memakai Terminal dari Finder, ketik `cd `, seret folder proyek ke Terminal lalu tekan Return.
 
@@ -35,10 +35,10 @@ Jika campaign sudah ada sebelum instalasi, simpan ID MongoDB campaign 24 digit h
 
 ## Skenario beta
 
-1. Mulai petualangan lokal lalu buka Sesi AI dari dalam permainan. Mulai sesi server dan pilih Hubungkan di luar pertarungan. Karakter server baru memakai preset level 3 dengan subkelas pertama. Karakter dengan identitas sama memakai progres server sebelumnya.
-2. Pilih Isi dari progres lokal untuk melihat dan mengedit konteks sebelum dikirim. Coba percakapan, rekrut companion dan mulai bentrokan. Cek riwayat setelah koneksi terputus. Hindari mengirim ulang aksi yang sudah tercatat.
-3. Tutup panel dan lihat Catatan sesi AI. HP, tas, lokasi dan party terakhir berasal dari server. Buka kembali panel untuk menyegarkan. HP, barang, ekonomi dan cerita lokal tetap terpisah. Save browser tidak dapat mengubah hasil combat atau memutar balik dunia MongoDB.
-4. Di Sesi AI buka Cadangan & biaya sesi → Periksa cadangan komputer → Simpan ke komputer. Ada satu slot per campaign di ~/.ashwoven/beta/. Salinan JSON ini mencakup potret kustom dan jurnal lokal. Perlakukan sebagai data pribadi. Pulihkan autosave dari panel yang sama di menu utama. Simpan manual dulu jika ingin mempertahankan autosave saat ini. Cadangan ini tidak mencakup database, aksi tertunda atau kunci provider.
+1. Buka Petualangan baru di alamat lokal launcher. Baca profil kelas dan ras, lalu ikuti prolog. Sesudah itu karakter otomatis terhubung ke campaign dan kolom Tindakan bebas langsung tersedia. Save lama tetap menggunakan Kelola campaign. Karakter server baru memakai preset level 3 dengan subkelas pertama. Karakter dengan identitas sama memakai progres server sebelumnya.
+2. Buka Detail karakter dan konteks untuk menyesuaikan konteks. Tanpa isian, permainan baru menyertakan identitas, adegan dan titipan dalam permintaan AI. Coba percakapan, rekrut companion dan mulai bentrokan. Cek riwayat setelah koneksi terputus. Hindari mengirim ulang aksi yang sudah tercatat.
+3. Pilih Jelajahi kisah lokal untuk melihat Catatan sesi AI. HP, tas, lokasi dan party terakhir berasal dari server. Buka kembali panel untuk menyegarkan. HP, barang, ekonomi dan cerita lokal tetap terpisah. Save browser tidak dapat mengubah hasil combat atau memutar balik dunia MongoDB.
+4. Di Rombongan, peta & catatan buka Cadangan & biaya sesi → Periksa cadangan komputer → Simpan ke komputer. Ada satu slot per campaign di ~/.ashwoven/beta/. Salinan JSON ini mencakup potret kustom dan jurnal lokal. Perlakukan sebagai data pribadi. Pulihkan autosave dari panel yang sama di menu utama. Simpan manual dulu jika ingin mempertahankan autosave saat ini. Cadangan ini tidak mencakup database, aksi tertunda atau kunci provider.
 5. Cek jumlah token dan estimasi biaya saat bermain. Penghitung berlaku selama proses bridge aktif. Hanya respons yang melaporkan penggunaan yang terhitung. Biaya yang tidak dilaporkan, permintaan gagal dan panggilan tambahan bisa membuat tagihan berbeda. Verifikasi harga di configs/config.yaml dan gunakan batas pengeluaran provider. Batas bawaan bridge 50 percobaan, dapat diubah melalui ASH_MAX_ACTIONS.
 6. Catat langkah, ukuran layar, giliran, hasil yang diharapkan dan hasil aktual saat melaporkan masalah. Jangan sertakan kredensial atau isi file konfigurasi.
 

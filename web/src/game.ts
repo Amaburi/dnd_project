@@ -1,5 +1,5 @@
 import { validMirror, type snapshot } from "./mirror.ts";
-import { validLife, type Life } from "./life.ts";
+import { homeLife, validLife, type Life } from "./life.ts";
 export const names = ["Nara", "Kael", "Lyra", "Sera"];
 import { catalog } from "./catalog.ts";
 export const classes = Object.keys(catalog.roles);
@@ -105,6 +105,8 @@ import { validLedger, type Ledger } from "./quests.ts";
 import { validTides, type Tides } from "./tides.ts";
 import { validCamp, type Camp } from "./camp.ts";
 export type Game = {
+  unified?: boolean;
+  trip?: { port: number; season: number };
   camp?: Camp;
   tides?: Tides;
   ledger?: Ledger;
@@ -231,6 +233,10 @@ export function step(
     default:
       t.scene = a;
   }
+  if (t.scene === "end" && t.trip) {
+    t.life = { ...homeLife(), ...t.trip };
+    delete t.trip;
+  }
   t.history = [
     ...g.history,
     { scene: t.scene, action: a, roll, bonus, dc },
@@ -292,6 +298,7 @@ export function decode(raw: string): Game {
     });
   if (
     !g ||
+    (g.unified !== undefined && typeof g.unified !== "boolean") ||
     (g.mode !== undefined &&
       !["race", "class", "custom", "nara"].includes(g.mode)) ||
     ((g.mode === "custom" || g.faces !== undefined) &&
@@ -310,7 +317,17 @@ export function decode(raw: string): Game {
     (g.sex !== undefined && !["f", "m"].includes(g.sex)) ||
     (g.camp !== undefined && (g.scene !== "end" || !validCamp(g.camp))) ||
     (g.tides !== undefined && !validTides(g.tides, g)) ||
-    (g.ledger !== undefined && (g.scene !== "end" || !validLedger(g.ledger))) ||
+    (g.trip !== undefined &&
+      (!g.unified ||
+        g.scene === "end" ||
+        !g.trip ||
+        !validLife({
+          ...homeLife(),
+          port: g.trip.port,
+          season: g.trip.season,
+        }))) ||
+    (g.ledger !== undefined &&
+      ((!g.unified && g.scene !== "end") || !validLedger(g.ledger))) ||
     (g.live !== undefined &&
       (!g.live ||
         (g.live.state !== undefined &&

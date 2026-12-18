@@ -122,6 +122,7 @@ export type Action = {
   key: string;
 };
 export type Outcome = {
+  fallback?: boolean;
   confirmed?: boolean;
   speaker?: string;
   narration?: string;

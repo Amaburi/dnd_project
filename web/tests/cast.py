@@ -14,7 +14,7 @@ with sync_playwright() as driver:
     page = browser.new_page(viewport={"width": 320, "height": 640})
     page.set_default_timeout(4000)
     page.goto(build.resolve().as_uri())
-    page.get_by_role("button", name="Sesi AI").first.click()
+    page.get_by_role("button", name="Kelola campaign").first.click()
     page.locator(".residents summary").click()
     page.evaluate("""async names => {
         const get = s => document.querySelector('.residents '+s)
