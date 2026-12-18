@@ -32,3 +32,10 @@ func TestProviderCheck(t *testing.T) {
 		}
 	}
 }
+
+func TestSafeJSONError(t *testing.T) {
+	err := failure("intent", &ai.Error{StatusCode: 400, Message: "Failed to generate JSON. private data"})
+	if err.Error() != "intent HTTP 400 · provider could not generate JSON" {
+		t.Fatal(err)
+	}
+}

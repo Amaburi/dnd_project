@@ -1,4 +1,4 @@
-# Ashwoven · Menara Pasang 1.2.0
+# Ashwoven · Menara Pasang 1.2.1
 
 [Panduan beta Mac, uji provider dan pemulihan save](BETA.md)
 

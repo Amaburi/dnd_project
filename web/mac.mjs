@@ -18,7 +18,8 @@ function stop(msg) {
 }
 function run(command, args, cwd = root, env = process.env) {
   const r = spawnSync(command, args, { cwd, env, stdio: "inherit" });
-  if (r.status !== 0) stop("Gagal menjalankan " + command);
+  if (r.error) stop("Gagal menjalankan " + command);
+  if (r.status !== 0) process.exit(r.status ?? 1);
 }
 if (Number(process.versions.node.split(".")[0]) < 24) stop("Gunakan Node 24");
 mkdirSync(home, { recursive: true, mode: 0o700 });
@@ -37,7 +38,7 @@ if (mode === "install") {
   if (!existsSync(file))
     writeFileSync(
       file,
-      "MONGODB_URI=\nGROQ_API_KEY=\nDND_API_TOKEN=" +
+      "MONGODB_URI=\nMONGODB_DATABASE=ashwoven_beta_120\nAI_MODEL=openai/gpt-oss-120b\nGROQ_API_KEY=\nDND_API_TOKEN=" +
         randomBytes(32).toString("hex") +
         "\n",
       { flag: "wx", mode: 0o600 },
@@ -46,12 +47,14 @@ if (mode === "install") {
   process.exit(0);
 }
 if (!existsSync(file)) stop("Jalankan node web/mac.mjs install");
-const { DND_API_TOKEN, MONGODB_URI, GROQ_API_KEY } = parseEnv(
-  readFileSync(file, "utf8"),
-);
+const { DND_API_TOKEN, MONGODB_URI, GROQ_API_KEY, AI_MODEL, MONGODB_DATABASE } =
+  parseEnv(readFileSync(file, "utf8"));
+const model = AI_MODEL || process.env.AI_MODEL || "openai/gpt-oss-120b";
+const database = MONGODB_DATABASE || process.env.MONGODB_DATABASE;
+console.log("Groq · " + model);
 if (mode === "provider") {
   if (!GROQ_API_KEY) stop("Isi GROQ_API_KEY");
-  run("go", ["run", "./cmd/provider-check", "-live"], root, {
+  run("go", ["run", "./cmd/provider-check", "-live", "-model", model], root, {
     ...process.env,
     GROQ_API_KEY,
   });
@@ -69,9 +72,19 @@ if (mode === "new" && existsSync(idFile))
   stop("Campaign sudah ada. Gunakan play.");
 if (mode === "play" && !existsSync(idFile))
   stop("Buat campaign dengan new terlebih dahulu");
+const rates =
+  model === "openai/gpt-oss-20b"
+    ? ["0.17", "0.36"]
+    : model === "openai/gpt-oss-120b"
+      ? ["0.33", "0.71"]
+      : ["0", "0"];
 const shared = {
   ...process.env,
   DND_API_TOKEN,
+  AI_MODEL: model,
+  AI_PRICING_PROMPT_USD_PER_MILLION: rates[0],
+  AI_PRICING_COMPLETION_USD_PER_MILLION: rates[1],
+  ...(database ? { MONGODB_DATABASE: database } : {}),
   ASH_PORT: "8080",
   APP_HOST: "127.0.0.1",
   APP_PORT: "8080",

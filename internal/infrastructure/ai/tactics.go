@@ -101,7 +101,7 @@ func (s *Service) ChooseTactics(ctx context.Context, req *TacticsRequest) (*Tact
 		Model:          s.config.Model,
 		Temperature:    Float(GetTemperature("enemy_tactics")),
 		MaxTokens:      300,
-		ResponseFormat: JSONObjectFormat(),
+		ResponseFormat: decisionFormat(s.config, "tactics"),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("AI request failed: %w", err)

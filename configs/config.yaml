@@ -36,7 +36,7 @@ ai:
   # Groq retires and renames models regularly. Confirm this ID is still served
   # before relying on it:  curl -H "Authorization: Bearer $GROQ_API_KEY" \
   #   https://api.groq.com/openai/v1/models
-  model: "llama-3.3-70b-versatile"
+  model: "openai/gpt-oss-120b"
 
   # Groq answers in well under a second; a long timeout only delays surfacing
   # a genuine problem.
@@ -47,8 +47,8 @@ ai:
   # are estimates for cost reporting only, never billing. Leave both at 0 to
   # disable cost estimation entirely.
   pricing:
-    prompt_usd_per_million: 0.59
-    completion_usd_per_million: 0.79
+    prompt_usd_per_million: 0.33
+    completion_usd_per_million: 0.71
 
 # CORS. List the origins your UI is served from; leave empty for no browser
 # client. "*" reflects whatever asks, which is convenient locally and wrong in
